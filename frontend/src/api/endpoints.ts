@@ -42,6 +42,12 @@ export const adminApi = {
   setTrainerActive: (id: number, active: boolean) => api<Trainer>('PATCH', `/admin/trainers/${id}/status`, { active }),
   resetPassword: (id: number, newPassword: string) =>
     api<void>('POST', `/admin/trainers/${id}/reset-password`, { newPassword }),
+  admins: () => api<Trainer[]>('GET', '/admin/admins'),
+  createAdmin: (t: TrainerInput) => api<Trainer>('POST', '/admin/admins', t),
+  updateAdmin: (id: number, t: TrainerInput) => api<Trainer>('PUT', `/admin/admins/${id}`, t),
+  setAdminActive: (id: number, active: boolean) => api<Trainer>('PATCH', `/admin/admins/${id}/status`, { active }),
+  resetAdminPassword: (id: number, newPassword: string) =>
+    api<void>('POST', `/admin/admins/${id}/reset-password`, { newPassword }),
   branches: (f: Filters) => api<Page<Branch>>('GET', '/admin/branches', undefined, f),
   branchOptions: () => api<Branch[]>('GET', '/admin/branches/options'),
   createBranch: (b: BranchInput) => api<Branch>('POST', '/admin/branches', b),
