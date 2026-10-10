@@ -87,7 +87,7 @@ export function SessionsPage() {
               <div className="spread small muted" style={{ padding: '10px 14px' }}>
                 <span>{list.data.totalElements} session{list.data.totalElements === 1 ? '' : 's'}</span>
               </div>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Date</th><th>Trainer</th><th>Branch</th><th>Time</th><th className="num">Duration</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>

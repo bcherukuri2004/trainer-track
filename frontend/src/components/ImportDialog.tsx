@@ -104,7 +104,7 @@ export function ImportDialog({ kind, onClose }: { kind: 'trainers' | 'branches';
                   ? `${preview.invalid} of ${preview.total} rows need fixing. Nothing will be imported until every row is valid.`
                   : `All ${preview.total} rows look good.`}
               </div>
-              <div className="table-wrap import-preview">
+              <div className="table-wrap import-preview" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Line</th>{preview.columns.map((c) => <th key={c}>{c}</th>)}<th>Problems</th></tr></thead>
                   <tbody>

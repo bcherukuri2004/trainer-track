@@ -89,7 +89,7 @@ export function ReportsPage() {
               </span>
             </div>
             {q.data.rows.length === 0 ? <div className="empty">No data in this date range.</div> : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr>{q.data.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
                   <tbody>

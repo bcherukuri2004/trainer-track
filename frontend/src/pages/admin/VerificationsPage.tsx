@@ -44,7 +44,7 @@ export function VerificationsPage() {
         {list.isPending ? <PageLoading /> : list.isError ? <div style={{ padding: 16 }}><ErrorBox error={list.error} /></div>
           : list.data.content.length === 0 ? <div className="empty">No checks match these filters.</div> : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Time</th><th>Trainer</th><th>Branch</th><th>Check</th><th>Result</th><th className="num">Distance</th><th className="num">Accuracy</th><th>Session</th></tr></thead>
                   <tbody>
