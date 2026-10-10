@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, setUnauthorizedHandler, tokenStore } from '../api/client';
 import { authApi } from '../api/endpoints';
+import { clearExpiry, noteExpiry } from '../lib/expiry';
 import type { Me } from '../api/types';
 
 interface AuthState {
@@ -31,7 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    setUnauthorizedHandler(clear);
+    // A 401 mid-use means the sign-in expired or was revoked: remember where they were.
+    setUnauthorizedHandler(() => {
+      noteExpiry(window.location.pathname + window.location.search);
+      clear();
+    });
   }, [clear]);
 
   useEffect(() => {
@@ -42,7 +47,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(setUser)
       .catch((err) => {
         // A dropped connection must not sign a trainer out mid-session; only a real 401 does.
-        if (err instanceof ApiError && err.status === 401) clear();
+        if (err instanceof ApiError && err.status === 401) {
+          noteExpiry(window.location.pathname + window.location.search);
+          clear();
+        }
         else setBootError(err instanceof Error ? err.message : 'Could not reach the server.');
       })
       .finally(() => setLoading(false));
@@ -59,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const logout = useCallback(async () => {
+    clearExpiry();
     try { await authApi.logout(); } catch { /* token may already be invalid; clear locally anyway */ }
     clear();
   }, [clear]);

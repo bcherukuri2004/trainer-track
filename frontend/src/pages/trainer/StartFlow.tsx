@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
+import { retryDelay, retryOnNetwork } from '../../lib/retry';
 import { trainerApi, type Coords } from '../../api/endpoints';
 import type { GpsResult, QrResult } from '../../api/types';
 import { QrScanner } from '../../components/QrScanner';
@@ -74,6 +75,8 @@ export function StartFlow() {
   const onScanCancel = useCallback(() => setScanning(false), []);
 
   const start = useMutation({
+    retry: retryOnNetwork,
+    retryDelay,
     mutationFn: async () => {
       if (!branchId || !qrPayload || !coords) throw new Error('Complete the steps above first.');
       let c = coords.c;
