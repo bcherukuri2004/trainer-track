@@ -73,6 +73,27 @@ class ReportWritersTest {
     }
 
     @Test
+    void xlsxColumnsAreSizedToContentWithACap() throws Exception {
+        byte[] bytes = ReportWriters.xlsx(table(List.of(Arrays.asList("short", 1, "y".repeat(500)))));
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            Sheet s = wb.getSheetAt(0);
+            assertThat(s.getColumnWidth(0)).isEqualTo((5 + 2) * 256); // "short"
+            assertThat(s.getColumnWidth(2)).isEqualTo((60 + 2) * 256); // capped
+        }
+    }
+
+    @Test
+    void largeXlsxExportIsFast() {
+        List<List<Object>> rows = new ArrayList<>();
+        for (int i = 0; i < 50_000; i++) {
+            rows.add(Arrays.asList("Trainer number " + i, i, "Some branch name, Hyderabad"));
+        }
+        long t = System.nanoTime();
+        assertThat(ReportWriters.xlsx(table(rows))).isNotEmpty();
+        assertThat((System.nanoTime() - t) / 1_000_000).isLessThan(10_000);
+    }
+
+    @Test
     void xlsxHandlesEmptyAndLargeTablesAndHugeCells() throws Exception {
         assertThat(ReportWriters.xlsx(table(List.of()))).isNotEmpty();
         List<List<Object>> rows = new ArrayList<>();
