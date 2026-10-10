@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { OfflineBanner } from '../../components/ui';
 
 const NAV = [
   { to: '/admin', label: 'Dashboard', end: true },
@@ -39,7 +40,7 @@ export function AdminShell() {
           </div>
         </div>
       </aside>
-      <main className="a-main"><Outlet /></main>
+      <main className="a-main"><OfflineBanner /><Outlet /></main>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type InputHTMLAttri
 import { ApiError } from '../api/client';
 import type { Session } from '../api/types';
 import { formatClock } from '../lib/format';
+import { useOnline } from '../lib/useOnline';
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return <span className="spinner" role="status" aria-label={label} />;
@@ -106,4 +107,14 @@ export function ToastHost() {
     return () => clearTimeout(t);
   }, [msg]);
   return msg ? <div className="toast" role="status">{msg}</div> : null;
+}
+
+export function OfflineBanner() {
+  const online = useOnline();
+  if (online) return null;
+  return (
+    <div className="offline-banner" role="status">
+      You’re offline. Reconnect to start or end a session. Nothing is lost while you wait.
+    </div>
+  );
 }

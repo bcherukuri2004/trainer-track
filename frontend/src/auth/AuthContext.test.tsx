@@ -34,3 +34,41 @@ describe('startup with a saved sign-in', () => {
     expect(localStorage.getItem('tt.token')).toBeNull();
   });
 });
+
+describe('sign-in expiring mid-use', () => {
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); sessionStorage.clear(); });
+
+  it('explains the expiry and returns the admin to the same page', async () => {
+    localStorage.setItem('tt.token', 'old');
+    let expired = false;
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+      if (url.includes('/auth/login')) {
+        expired = false;
+        return json(200, { token: 'new', expiresAt: '2030-01-01T00:00:00Z', user: { id: 1, fullName: 'A', email: 'a@x.io', role: 'ADMIN' } });
+      }
+      if (expired) return json(401, { code: 'UNAUTHORIZED', message: 'x' });
+      if (url.includes('/auth/me')) return json(200, { id: 1, fullName: 'A', email: 'a@x.io', role: 'ADMIN' });
+      if (url.includes('/admin/trainers')) return json(200, { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      return json(200, []);
+    }));
+    window.history.replaceState({}, '', '/admin/trainers');
+    renderApp(<App />, '/admin/trainers');
+    expect(await screen.findByRole('heading', { name: 'Trainers' })).toBeInTheDocument();
+    expired = true;
+    await userEvent.type(screen.getByLabelText('Search'), 'x'); // triggers a request that now gets 401
+    expect(await screen.findByText(/Your sign-in expired/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Email'), 'a@x.io');
+    await userEvent.type(screen.getByLabelText('Password'), 'pw');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Trainers' })).toBeInTheDocument();
+  });
+
+  it('a deliberate log-out shows no expiry message', async () => {
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 200 })));
+    renderApp(<App />, '/login');
+    expect(await screen.findByText('Trainers and administrators use the same sign-in.')).toBeInTheDocument();
+    expect(screen.queryByText(/Your sign-in expired/)).not.toBeInTheDocument();
+  });
+});

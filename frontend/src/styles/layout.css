@@ -143,3 +143,7 @@ tr.row-bad td { background: var(--bad-soft); }
 .modal:has(.import-preview) { width: min(920px, 100%); }
 
 .details-cell { max-width: 420px; overflow-wrap: anywhere; color: var(--text-muted); }
+
+.offline-banner { background: var(--warn-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--r-md); padding: 10px 14px; font-size: var(--fs-sm); margin: 0 16px 8px; }
+.a-main .offline-banner { margin: 0 0 16px; }

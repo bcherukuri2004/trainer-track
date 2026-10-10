@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
+import { retryDelay, retryOnNetwork } from '../../lib/retry';
 import { trainerApi } from '../../api/endpoints';
 import type { EndSessionResponse, Session } from '../../api/types';
 import { ElapsedClock, ErrorBox, Modal, Spinner, toast } from '../../components/ui';
@@ -15,6 +16,8 @@ export function ActivePass({ session }: { session: Session }) {
   const [result, setResult] = useState<EndSessionResponse | null>(null);
 
   const end = useMutation({
+    retry: retryOnNetwork,
+    retryDelay,
     mutationFn: async () => {
       setLocNote(null);
       let coords = null;
