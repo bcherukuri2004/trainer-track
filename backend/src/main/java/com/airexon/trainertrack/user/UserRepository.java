@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
@@ -23,6 +24,11 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     long countByRole(Role role);
 
     long countByRoleAndActiveTrue(Role role);
+
+    /** Targeted update so recording a login can never overwrite a concurrent admin change to the user. */
+    @Modifying
+    @Query("update User u set u.lastLoginAt = :at where u.id = :id")
+    int touchLastLogin(Long id, java.time.Instant at);
 
     /** Row lock used to serialise session start/end for one trainer. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

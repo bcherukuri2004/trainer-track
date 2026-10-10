@@ -40,15 +40,17 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public LoginResponse login(String rawEmail, String password, String ip, String userAgent) {
         String email = rawEmail.trim().toLowerCase(Locale.ROOT);
-        if (attempts.isLocked(email)) {
-            events.save(new AuthEvent(null, email, AuthEventType.LOGIN_LOCKED, ip, userAgent));
+        User user = users.findByEmailIgnoreCase(email).orElse(null);
+        // Count per real account when it exists, so spelling variants of one email share a counter.
+        String accountKey = user != null ? "user:" + user.getId() : "email:" + email;
+        if (!attempts.tryAcquire(accountKey, ip)) {
+            events.save(new AuthEvent(user, email, AuthEventType.LOGIN_LOCKED, ip, userAgent));
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
                     "Too many failed attempts. Try again later");
         }
-        User user = users.findByEmailIgnoreCase(email).orElse(null);
         boolean passwordOk = encoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !passwordOk) {
-            attempts.recordFailure(email);
+            attempts.recordFailure(ip);
             events.save(new AuthEvent(user, email, AuthEventType.LOGIN_FAILED, ip, userAgent));
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password");
         }
@@ -57,8 +59,8 @@ public class AuthService {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED",
                     "Your account is deactivated. Contact an administrator");
         }
-        attempts.recordSuccess(email);
-        user.setLastLoginAt(Instant.now());
+        attempts.recordSuccess(accountKey);
+        users.touchLastLogin(user.getId(), Instant.now());
         events.save(new AuthEvent(user, email, AuthEventType.LOGIN_SUCCESS, ip, userAgent));
         JwtService.IssuedToken token = jwt.issue(user);
         return new LoginResponse(token.token(), token.expiresAt(), toMe(user));

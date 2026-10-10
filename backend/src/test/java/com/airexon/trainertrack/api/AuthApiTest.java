@@ -61,6 +61,35 @@ class AuthApiTest extends ApiTestBase {
     }
 
     @Test
+    void parallelGuessesCannotExceedTheLimit() throws Exception {
+        Object[] t = createTrainer(adminToken());
+        String body = "{\"email\":\"" + t[1] + "\",\"password\":\"wrong1234\"}";
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(12);
+        java.util.List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            results.add(pool.submit(() -> mvc.perform(post("/api/auth/login").header("X-Test", "1")
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body))
+                    .andReturn().getResponse().getStatus()));
+        }
+        int checked = 0;
+        for (var f : results) {
+            if (f.get() == 401) {
+                checked++;
+            }
+        }
+        pool.shutdown();
+        org.assertj.core.api.Assertions.assertThat(checked).isLessThanOrEqualTo(5);
+    }
+
+    @Test
+    void multibytePasswordIsA400NotA500() throws Exception {
+        String admin = adminToken();
+        perform(post("/api/admin/trainers"), admin, "{\"fullName\":\"X\",\"email\":\"mb" + next()
+                + "@t.io\",\"password\":\"a1" + "శ".repeat(30) + "\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
+    }
+
+    @Test
     void protectedEndpointsNeedAValidToken() throws Exception {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));

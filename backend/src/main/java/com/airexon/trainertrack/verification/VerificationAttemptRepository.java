@@ -26,5 +26,7 @@ public interface VerificationAttemptRepository
 
     long countBySuccessFalseAndCreatedAtGreaterThanEqual(Instant from);
 
+    long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+
     long countBySuccessTrueAndCreatedAtGreaterThanEqual(Instant from);
 }

@@ -17,6 +17,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "training_sessions")
@@ -83,6 +84,10 @@ public class TrainingSession {
 
     @Column(nullable = false)
     private boolean flagged;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "flag_reason", length = 255)
     private String flagReason;

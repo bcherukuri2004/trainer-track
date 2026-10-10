@@ -32,7 +32,12 @@ public interface TrainingSessionRepository
     @EntityGraph(attributePaths = {"trainer", "branch"})
     List<TrainingSession> findTop10ByOrderByStartedAtDesc();
 
+    @Query("select s.trainer.id from TrainingSession s where s.id = :id")
+    Optional<Long> findTrainerIdById(Long id);
+
     long countByStatus(SessionStatus status);
+
+    long countByStartedAtGreaterThanEqualAndStartedAtLessThan(Instant from, Instant to);
 
     long countByTrainerIdAndStartedAtGreaterThanEqual(Long trainerId, Instant from);
 

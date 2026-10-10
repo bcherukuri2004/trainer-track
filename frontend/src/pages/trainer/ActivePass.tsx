@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { trainerApi } from '../../api/endpoints';
 import type { EndSessionResponse, Session } from '../../api/types';
 import { ElapsedClock, ErrorBox, Modal, Spinner, toast } from '../../components/ui';
@@ -29,6 +30,14 @@ export function ActivePass({ session }: { session: Session }) {
       setConfirming(false);
       setResult(r);
       toast('Session ended');
+    },
+    onError: (err) => {
+      // Already ended (e.g. the first response was lost, or an admin closed it): just refresh.
+      if (err instanceof ApiError && err.status === 409) {
+        setConfirming(false);
+        toast('This session has already ended');
+        void qc.invalidateQueries({ queryKey: ['trainer'] });
+      }
     },
   });
 

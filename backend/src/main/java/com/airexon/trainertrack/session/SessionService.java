@@ -31,6 +31,7 @@ import com.airexon.trainertrack.user.UserRepository;
 import com.airexon.trainertrack.verification.VerificationAttempt;
 import com.airexon.trainertrack.verification.VerificationFailure;
 import com.airexon.trainertrack.verification.VerificationService;
+import com.airexon.trainertrack.verification.VerificationThrottle;
 import com.airexon.trainertrack.verification.VerificationType;
 import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsCheckRequest;
 import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsResult;
@@ -44,15 +45,17 @@ public class SessionService {
     private final UserRepository users;
     private final BranchRepository branches;
     private final VerificationService verification;
+    private final VerificationThrottle throttle;
     private final Clock clock;
     private final ZoneId zone;
 
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
-            VerificationService verification, Clock clock, AppProperties props) {
+            VerificationService verification, VerificationThrottle throttle, Clock clock, AppProperties props) {
         this.sessions = sessions;
         this.users = users;
         this.branches = branches;
         this.verification = verification;
+        this.throttle = throttle;
         this.clock = clock;
         this.zone = props.timezone();
     }
@@ -60,9 +63,11 @@ public class SessionService {
     /** Step-by-step GPS check for the trainer UI. Only failures are logged; the start logs the success. */
     @Transactional
     public GpsResult previewGps(Long trainerId, GpsCheckRequest req) {
+        throttle.checkAllowed(trainerId);
         Branch branch = findBranch(req.branchId());
         GpsResult r = verification.checkGps(branch, req.latitude(), req.longitude(), req.accuracy());
         if (!r.success()) {
+            throttle.recordFailure(trainerId);
             verification.recordGps(trainer(trainerId), branch, VerificationType.GPS, req.latitude(), req.longitude(),
                     req.accuracy(), r);
         }
@@ -71,9 +76,11 @@ public class SessionService {
 
     @Transactional
     public QrResult previewQr(Long trainerId, QrCheckRequest req) {
+        throttle.checkAllowed(trainerId);
         Branch branch = findBranch(req.branchId());
         QrResult r = verification.checkQr(branch, req.qrPayload());
         if (!r.success()) {
+            throttle.recordFailure(trainerId);
             verification.recordQr(trainer(trainerId), branch, r);
         }
         return r;
@@ -86,6 +93,10 @@ public class SessionService {
     @Transactional(noRollbackFor = ApiException.class)
     public SessionResponse start(Long trainerId, StartSessionRequest req) {
         User trainer = users.findByIdForUpdate(trainerId).orElseThrow(() -> ApiException.notFound("Trainer"));
+        if (!trainer.isActive()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "Your account is deactivated");
+        }
+        throttle.checkAllowed(trainerId);
         if (sessions.findFirstByTrainerIdAndStatus(trainerId, SessionStatus.ACTIVE).isPresent()) {
             throw ApiException.conflict("SESSION_ALREADY_ACTIVE", "You already have an active session. End it first");
         }
@@ -95,11 +106,13 @@ public class SessionService {
         VerificationAttempt gpsAttempt = verification.recordGps(trainer, branch, VerificationType.GPS,
                 req.latitude(), req.longitude(), req.accuracy(), gps);
         if (!gps.success()) {
+            throttle.recordFailure(trainerId);
             throw verificationFailed(gps.failureReason());
         }
         QrResult qr = verification.checkQr(branch, req.qrPayload());
         VerificationAttempt qrAttempt = verification.recordQr(trainer, branch, qr);
         if (!qr.success()) {
+            throttle.recordFailure(trainerId);
             throw verificationFailed(qr.failureReason());
         }
 
@@ -142,6 +155,9 @@ public class SessionService {
 
     @Transactional
     public SessionResponse adminClose(Long sessionId, String reason) {
+        // Take the same per-trainer lock as start/end before reading the session, so they serialise.
+        Long trainerId = sessions.findTrainerIdById(sessionId).orElseThrow(() -> ApiException.notFound("Session"));
+        users.findByIdForUpdate(trainerId);
         TrainingSession s = sessions.findWithDetailsById(sessionId).orElseThrow(() -> ApiException.notFound("Session"));
         if (s.getStatus() != SessionStatus.ACTIVE) {
             throw ApiException.conflict("SESSION_NOT_ACTIVE", "This session has already ended");

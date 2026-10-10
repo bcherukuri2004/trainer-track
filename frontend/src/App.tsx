@@ -18,8 +18,19 @@ import { TrainerHome } from './pages/trainer/TrainerHome';
 import { TrainerShell } from './pages/trainer/TrainerShell';
 
 function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, bootError, retryBoot } = useAuth();
   if (loading) return <PageLoading />;
+  if (bootError && !user) {
+    return (
+      <main className="login">
+        <div className="login-card stack">
+          <h1>Can’t reach TrainerTrack</h1>
+          <p className="muted">{bootError} You’re still signed in.</p>
+          <button className="btn" type="button" onClick={retryBoot}>Try again</button>
+        </div>
+      </main>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== role) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/'} replace />;
   return children;

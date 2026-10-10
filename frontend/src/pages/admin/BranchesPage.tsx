@@ -107,10 +107,14 @@ function QrSheet({ branch: initial }: { branch: Branch }) {
         <div className="qr-sheet-text">
           <strong>{branch.name}</strong>
           <span className="small">Scan with TrainerTrack to start a session here.</span>
-          <code className="qr-code-text">{branch.qrPayload}</code>
           <span className="xs muted">Issued {formatDate(branch.qrGeneratedAt)}</span>
         </div>
       </div>
+      <details className="small">
+        <summary>Typed code for trainers whose camera doesn’t work</summary>
+        <p className="xs muted">Not printed, so a photo of the poster can’t be reused elsewhere. Share it only when needed.</p>
+        <code className="qr-code-text">{branch.qrPayload}</code>
+      </details>
       <div className="row">
         <button className="btn" type="button" onClick={() => window.print()}>Print</button>
         {!confirm

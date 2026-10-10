@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { setUnauthorizedHandler, tokenStore } from '../api/client';
+import { ApiError, setUnauthorizedHandler, tokenStore } from '../api/client';
 import { authApi } from '../api/endpoints';
 import type { Me } from '../api/types';
 
 interface AuthState {
   user: Me | null;
   loading: boolean;
+  /** Set when the server couldn't be reached on startup (the saved sign-in is kept). */
+  bootError: string | null;
+  retryBoot: () => void;
   login: (email: string, password: string) => Promise<Me>;
   logout: () => Promise<void>;
   replaceToken: (token: string, user: Me) => void;
@@ -17,6 +20,8 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [loading, setLoading] = useState(() => tokenStore.get() !== null);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootTry, setBootTry] = useState(0);
   const queryClient = useQueryClient();
 
   const clear = useCallback(() => {
@@ -27,9 +32,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(clear);
-    if (!tokenStore.get()) return;
-    authApi.me().then(setUser).catch(clear).finally(() => setLoading(false));
   }, [clear]);
+
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+    setLoading(true);
+    setBootError(null);
+    authApi.me()
+      .then(setUser)
+      .catch((err) => {
+        // A dropped connection must not sign a trainer out mid-session; only a real 401 does.
+        if (err instanceof ApiError && err.status === 401) clear();
+        else setBootError(err instanceof Error ? err.message : 'Could not reach the server.');
+      })
+      .finally(() => setLoading(false));
+  }, [clear, bootTry]);
+
+  const retryBoot = useCallback(() => setBootTry((n) => n + 1), []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
@@ -49,7 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, logout, replaceToken }), [user, loading, login, logout, replaceToken]);
+  const value = useMemo(() => ({ user, loading, bootError, retryBoot, login, logout, replaceToken }),
+    [user, loading, bootError, retryBoot, login, logout, replaceToken]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

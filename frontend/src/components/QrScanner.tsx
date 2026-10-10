@@ -8,6 +8,9 @@ import QrScannerLib from 'qr-scanner';
 export function QrScanner({ onResult, onCancel }: { onResult: (text: string) => void; onCancel: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const done = useRef(false);
+  // Keep the latest callback in a ref so parent re-renders don't restart the camera.
+  const onResultRef = useRef(onResult);
+  useEffect(() => { onResultRef.current = onResult; }, [onResult]);
   const [error, setError] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
   const [code, setCode] = useState('');
@@ -17,7 +20,7 @@ export function QrScanner({ onResult, onCancel }: { onResult: (text: string) => 
     const scanner = new QrScannerLib(videoRef.current, (r) => {
       if (done.current) return;
       done.current = true;
-      onResult(r.data);
+      onResultRef.current(r.data);
     }, { preferredCamera: 'environment', highlightScanRegion: true, maxScansPerSecond: 8, returnDetailedScanResult: true });
     scanner.start().catch((e: unknown) => {
       const msg = String(e);
@@ -26,7 +29,7 @@ export function QrScanner({ onResult, onCancel }: { onResult: (text: string) => 
         : 'No camera is available. Enter the code printed under the QR instead.');
     });
     return () => { scanner.stop(); scanner.destroy(); };
-  }, [manual, onResult]);
+  }, [manual]);
 
   if (manual) {
     return (

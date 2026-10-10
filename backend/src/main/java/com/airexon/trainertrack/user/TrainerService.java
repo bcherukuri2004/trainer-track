@@ -116,7 +116,9 @@ public class TrainerService {
      */
     @Transactional
     public TrainerResponse setActive(Long id, boolean active) {
-        User u = findTrainer(id);
+        // Same row lock as session start/end, so a start can't slip in while we deactivate.
+        User u = users.findByIdForUpdate(id).filter(x -> x.getRole() == Role.TRAINER)
+                .orElseThrow(() -> ApiException.notFound("Trainer"));
         if (u.isActive() == active) {
             return toResponse(u);
         }
