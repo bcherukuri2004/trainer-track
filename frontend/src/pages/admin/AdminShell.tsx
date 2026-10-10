@@ -9,6 +9,7 @@ const NAV = [
   { to: '/admin/branches', label: 'Branches' },
   { to: '/admin/verifications', label: 'Verification log' },
   { to: '/admin/logins', label: 'Sign-in activity' },
+  { to: '/admin/history', label: 'Change history' },
   { to: '/admin/reports', label: 'Reports' },
   { to: '/admin/admins', label: 'Administrators' },
 ];

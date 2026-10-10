@@ -10,6 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.airexon.trainertrack.audit.AuditAction;
+import com.airexon.trainertrack.audit.AuditService;
 import com.airexon.trainertrack.config.AppProperties;
 import com.airexon.trainertrack.verification.VerificationAttemptRepository;
 
@@ -25,9 +27,11 @@ public class Housekeeping {
     private final Clock clock;
     private final Duration maxDuration;
     private final int retentionDays;
+    private final AuditService audit;
 
     public Housekeeping(TrainingSessionRepository sessions, VerificationAttemptRepository verifications,
-            SessionService sessionService, Clock clock, AppProperties props) {
+            SessionService sessionService, Clock clock, AppProperties props, AuditService audit) {
+        this.audit = audit;
         this.sessions = sessions;
         this.verifications = verifications;
         this.sessionService = sessionService;
@@ -81,6 +85,8 @@ public class Housekeeping {
         Instant cutoff = clock.instant().minus(Duration.ofDays(retentionDays));
         int n = sessions.eraseLocationsBefore(cutoff) + verifications.eraseLocationsBefore(cutoff);
         if (n > 0) {
+            audit.record(AuditAction.LOCATIONS_ERASED, "SYSTEM", null, "Retention policy",
+                    n + " record(s) older than " + retentionDays + " days");
             log.info("Erased GPS coordinates from {} record(s) older than {} days", n, retentionDays);
         }
         return n;

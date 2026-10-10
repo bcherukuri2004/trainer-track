@@ -15,6 +15,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.airexon.trainertrack.audit.AuditAction;
+import com.airexon.trainertrack.audit.AuditService;
 import com.airexon.trainertrack.branch.Branch;
 import com.airexon.trainertrack.branch.BranchRepository;
 import com.airexon.trainertrack.branch.QrCodes;
@@ -51,9 +53,11 @@ public class ImportService {
     private final BranchRepository branches;
     private final PasswordEncoder encoder;
     private final Validator validator;
+    private final AuditService audit;
 
     public ImportService(UserRepository users, BranchRepository branches, PasswordEncoder encoder,
-            Validator validator) {
+            Validator validator, AuditService audit) {
+        this.audit = audit;
         this.users = users;
         this.branches = branches;
         this.encoder = encoder;
@@ -162,6 +166,8 @@ public class ImportService {
                         Role.TRAINER));
                 out.add(new RowResult(r.line(), r.values(), r.errors(), req.password() == null ? pw : null));
             }
+            audit.record(AuditAction.TRAINERS_IMPORTED, "IMPORT", null, out.size() + " trainer(s)",
+                    String.join(", ", valid.stream().map(CreateTrainerRequest::email).toList()));
             return out;
         });
     }
@@ -208,6 +214,8 @@ public class ImportService {
                 branches.save(new Branch(b.code(), b.name().trim(), blankToNull(b.address()), b.latitude(),
                         b.longitude(), b.radiusMeters(), QrCodes.newToken()));
             }
+            audit.record(AuditAction.BRANCHES_IMPORTED, "IMPORT", null, valid.size() + " branch(es)",
+                    String.join(", ", valid.stream().map(BranchRequest::code).toList()));
             return results;
         });
     }
