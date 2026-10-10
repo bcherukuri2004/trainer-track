@@ -1,0 +1,30 @@
+package com.airexon.trainertrack.verification;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+public interface VerificationAttemptRepository
+        extends JpaRepository<VerificationAttempt, Long>, JpaSpecificationExecutor<VerificationAttempt> {
+
+    @Override
+    @EntityGraph(attributePaths = {"trainer", "branch", "session"})
+    Page<VerificationAttempt> findAll(Specification<VerificationAttempt> spec, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"trainer", "branch", "session"})
+    List<VerificationAttempt> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(Instant from,
+            Instant to);
+
+    @EntityGraph(attributePaths = {"trainer", "branch", "session"})
+    List<VerificationAttempt> findTop10ByOrderByCreatedAtDesc();
+
+    long countBySuccessFalseAndCreatedAtGreaterThanEqual(Instant from);
+
+    long countBySuccessTrueAndCreatedAtGreaterThanEqual(Instant from);
+}
