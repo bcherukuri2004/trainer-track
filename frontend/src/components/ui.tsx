@@ -63,7 +63,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="btn btn-ghost btn-sm modal-close" onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className="btn btn-ghost btn-sm modal-close" onClick={onClose} aria-label="Close dialog">✕</button>
         </div>
         {children}
       </div>

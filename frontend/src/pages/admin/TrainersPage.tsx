@@ -139,7 +139,7 @@ export function TrainersPage() {
             <div className="empty">{q || active ? 'No trainers match these filters.' : 'No trainers yet. Add the first one to get started.'}</div>
           ) : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Last sign-in</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>

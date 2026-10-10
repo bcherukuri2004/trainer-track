@@ -58,7 +58,7 @@ export function DashboardPage() {
         <section className="panel-flush">
           <div className="panel-title spread"><h2>Recent sessions</h2><Link to="/admin/sessions" className="small">All sessions</Link></div>
           {d.recentSessions.length === 0 ? <div className="empty">No sessions yet.</div> : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="data">
                 <thead><tr><th>Trainer</th><th>Branch</th><th>Started</th><th className="num">Duration</th><th>Status</th></tr></thead>
                 <tbody>
@@ -76,7 +76,7 @@ export function DashboardPage() {
         <section className="panel-flush">
           <div className="panel-title spread"><h2>Latest checks</h2><Link to="/admin/verifications" className="small">Full log</Link></div>
           {d.recentVerifications.length === 0 ? <div className="empty">No checks yet.</div> : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="data">
                 <thead><tr><th>Time</th><th>Trainer</th><th>Check</th><th>Result</th></tr></thead>
                 <tbody>

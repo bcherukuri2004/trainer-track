@@ -80,13 +80,13 @@ td.actions { white-space: nowrap; text-align: right; }
 /* Dashboard */
 .live-board { background: var(--ink); color: var(--on-ink); border-radius: var(--r-lg); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
 .live-board a { color: var(--on-ink); }
-.live-board .muted { color: color-mix(in srgb, var(--on-ink) 70%, transparent); }
+.live-board .muted { color: color-mix(in srgb, var(--on-ink) 88%, transparent); }
 .live-count { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: var(--on-ink); color: var(--ink); font-size: var(--fs-md); margin-left: 6px; vertical-align: 2px; }
 .live-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .live-list li { background: color-mix(in srgb, var(--on-ink) 9%, transparent); border-radius: var(--r-md); padding: 12px 14px; display: flex; justify-content: space-between; gap: 12px; }
-.live-list .small.muted { color: color-mix(in srgb, var(--on-ink) 72%, transparent); }
+.live-list .small.muted { color: color-mix(in srgb, var(--on-ink) 88%, transparent); }
 .live-time { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
-.live-time .muted { color: color-mix(in srgb, var(--on-ink) 65%, transparent); }
+.live-time .muted { color: color-mix(in srgb, var(--on-ink) 88%, transparent); }
 .figures { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .figures div { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .figures strong { font-size: var(--fs-xl); font-weight: 700; }
@@ -147,3 +147,11 @@ tr.row-bad td { background: var(--bad-soft); }
 .offline-banner { background: var(--warn-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   border-radius: var(--r-md); padding: 10px 14px; font-size: var(--fs-sm); margin: 0 16px 8px; }
 .a-main .offline-banner { margin: 0 0 16px; }
+
+/* Keyboard focus ring for scrollable tables, and never let content push the page sideways */
+.table-wrap { max-width: 100%; position: relative; } /* contains .sr-only labels inside the scroll box */
+.table-wrap:focus-visible { outline-offset: -3px; }
+.filters > * { max-width: 100%; }
+.a-main > * { max-width: 100%; }
+
+.report-option.selected .muted { color: var(--text); }

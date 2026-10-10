@@ -179,7 +179,7 @@ export function BranchesPage() {
             <div className="empty">{q ? 'No branches match your search.' : 'No branches yet. Add one, then print its QR code for the room.'}</div>
           ) : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Branch</th><th>Code</th><th>Location</th><th className="num">Radius</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>

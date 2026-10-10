@@ -51,7 +51,7 @@ export function LoginsPage() {
         {list.isPending ? <PageLoading /> : list.isError ? <div style={{ padding: 16 }}><ErrorBox error={list.error} /></div>
           : list.data.content.length === 0 ? <div className="empty">No sign-in activity matches these filters.</div> : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>Time</th><th>Person</th><th>Event</th><th>Device</th><th>IP address</th></tr></thead>
                   <tbody>

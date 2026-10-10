@@ -59,7 +59,7 @@ export function HistoryLogPage() {
         {list.isPending ? <PageLoading /> : list.isError ? <div style={{ padding: 16 }}><ErrorBox error={list.error} /></div>
           : list.data.content.length === 0 ? <div className="empty">No changes match these filters.</div> : (
             <>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="data">
                   <thead><tr><th>When</th><th>Who</th><th>Change</th><th>On</th><th>Details</th></tr></thead>
                   <tbody>

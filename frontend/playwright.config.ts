@@ -15,7 +15,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'mobile-trainer', use: { ...devices['Pixel 7'] }, testMatch: /trainer\.spec/ },
-    { name: 'desktop-admin', use: { ...devices['Desktop Chrome'] }, testMatch: /admin\.spec/ },
+    { name: 'mobile-trainer', use: { ...devices['Pixel 7'] }, testMatch: /\/trainer[^/]*\.spec\.ts$/ },
+    { name: 'desktop-admin', use: { ...devices['Desktop Chrome'] }, testMatch: /\/admin[^/]*\.spec\.ts$/ },
   ],
 });
