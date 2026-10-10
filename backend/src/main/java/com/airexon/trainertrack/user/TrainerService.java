@@ -1,5 +1,8 @@
 package com.airexon.trainertrack.user;
 
+import com.airexon.trainertrack.audit.AuditService.Diff;
+import com.airexon.trainertrack.audit.AuditService;
+import com.airexon.trainertrack.audit.AuditAction;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,9 +37,11 @@ public class TrainerService {
     private final PasswordEncoder encoder;
     private final TrainingSessionRepository sessions;
     private final VerificationAttemptRepository verifications;
+    private final AuditService audit;
 
     public TrainerService(UserRepository users, PasswordEncoder encoder, TrainingSessionRepository sessions,
-            VerificationAttemptRepository verifications) {
+            VerificationAttemptRepository verifications, AuditService audit) {
+        this.audit = audit;
         this.users = users;
         this.encoder = encoder;
         this.sessions = sessions;
@@ -92,9 +97,10 @@ public class TrainerService {
             throw ApiException.conflict("EMAIL_TAKEN", "A user with this email already exists");
         }
         PasswordPolicy.check(req.password());
-        User u = new User(req.fullName().trim(), email, blankToNull(req.phone()), encoder.encode(req.password()),
-                Role.TRAINER);
-        return toResponse(users.save(u));
+        User u = users.save(new User(req.fullName().trim(), email, blankToNull(req.phone()),
+                encoder.encode(req.password()), Role.TRAINER));
+        audit.record(AuditAction.TRAINER_CREATED, "TRAINER", u.getId(), u.getFullName(), u.getEmail());
+        return toResponse(u);
     }
 
     @Transactional
@@ -104,9 +110,14 @@ public class TrainerService {
         if (!email.equalsIgnoreCase(u.getEmail()) && users.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflict("EMAIL_TAKEN", "A user with this email already exists");
         }
+        Diff diff = new Diff().field("name", u.getFullName(), req.fullName().trim()).field("email", u.getEmail(), email)
+                .field("phone", u.getPhone(), blankToNull(req.phone()));
         u.setFullName(req.fullName().trim());
         u.setEmail(email);
         u.setPhone(blankToNull(req.phone()));
+        if (!diff.isEmpty()) {
+            audit.record(AuditAction.TRAINER_UPDATED, "TRAINER", u.getId(), u.getFullName(), diff.toString());
+        }
         return toResponse(u);
     }
 
@@ -123,13 +134,18 @@ public class TrainerService {
             return toResponse(u);
         }
         u.setActive(active);
+        String details = null;
         if (!active) {
             u.revokeTokens();
-            sessions.findFirstByTrainerIdAndStatus(id, SessionStatus.ACTIVE).ifPresent(s -> {
-                s.complete(Instant.now(), EndReason.ADMIN_CLOSED, null, null, null, null, null);
-                s.flag("Closed because the trainer was deactivated");
-            });
+            var open = sessions.findFirstByTrainerIdAndStatus(id, SessionStatus.ACTIVE);
+            if (open.isPresent()) {
+                open.get().complete(Instant.now(), EndReason.ADMIN_CLOSED, null, null, null, null, null);
+                open.get().flag("Closed because the trainer was deactivated");
+                details = "Running session #" + open.get().getId() + " was closed";
+            }
         }
+        audit.record(active ? AuditAction.TRAINER_REACTIVATED : AuditAction.TRAINER_DEACTIVATED, "TRAINER", u.getId(),
+                u.getFullName(), details);
         return toResponse(u);
     }
 
@@ -139,6 +155,7 @@ public class TrainerService {
         PasswordPolicy.check(newPassword);
         u.setPasswordHash(encoder.encode(newPassword));
         u.revokeTokens();
+        audit.record(AuditAction.TRAINER_PASSWORD_RESET, "TRAINER", u.getId(), u.getFullName(), null);
     }
 
     private User findTrainer(Long id) {

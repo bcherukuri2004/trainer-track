@@ -1,5 +1,8 @@
 package com.airexon.trainertrack.branch;
 
+import com.airexon.trainertrack.audit.AuditService.Diff;
+import com.airexon.trainertrack.audit.AuditService;
+import com.airexon.trainertrack.audit.AuditAction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,8 +26,10 @@ import jakarta.persistence.criteria.Predicate;
 public class BranchService {
 
     private final BranchRepository branches;
+    private final AuditService audit;
 
-    public BranchService(BranchRepository branches) {
+    public BranchService(BranchRepository branches, AuditService audit) {
+        this.audit = audit;
         this.branches = branches;
     }
 
@@ -71,9 +76,11 @@ public class BranchService {
         if (branches.existsByCodeIgnoreCase(code)) {
             throw ApiException.conflict("BRANCH_CODE_TAKEN", "A branch with this code already exists");
         }
-        Branch b = new Branch(code, req.name().trim(), blankToNull(req.address()), req.latitude(), req.longitude(),
-                req.radiusMeters(), QrCodes.newToken());
-        return toResponse(branches.save(b));
+        Branch b = branches.save(new Branch(code, req.name().trim(), blankToNull(req.address()), req.latitude(),
+                req.longitude(), req.radiusMeters(), QrCodes.newToken()));
+        audit.record(AuditAction.BRANCH_CREATED, "BRANCH", b.getId(), b.getName(), b.getCode() + " at "
+                + b.getLatitude() + ", " + b.getLongitude() + ", radius " + b.getRadiusMeters() + " m");
+        return toResponse(b);
     }
 
     @Transactional
@@ -82,6 +89,13 @@ public class BranchService {
         String code = req.code().trim().toUpperCase(Locale.ROOT);
         if (!code.equalsIgnoreCase(b.getCode()) && branches.existsByCodeIgnoreCase(code)) {
             throw ApiException.conflict("BRANCH_CODE_TAKEN", "A branch with this code already exists");
+        }
+        Diff diff = new Diff().field("code", b.getCode(), code).field("name", b.getName(), req.name().trim())
+                .field("address", b.getAddress(), blankToNull(req.address()))
+                .field("latitude", b.getLatitude(), req.latitude()).field("longitude", b.getLongitude(), req.longitude())
+                .field("radius (m)", b.getRadiusMeters(), req.radiusMeters());
+        if (!diff.isEmpty()) {
+            audit.record(AuditAction.BRANCH_UPDATED, "BRANCH", b.getId(), req.name().trim(), diff.toString());
         }
         b.setCode(code);
         b.setName(req.name().trim());
@@ -95,7 +109,11 @@ public class BranchService {
     @Transactional
     public BranchResponse setActive(Long id, boolean active) {
         Branch b = find(id);
-        b.setActive(active);
+        if (b.isActive() != active) {
+            b.setActive(active);
+            audit.record(active ? AuditAction.BRANCH_REOPENED : AuditAction.BRANCH_CLOSED, "BRANCH", b.getId(),
+                    b.getName(), null);
+        }
         return toResponse(b);
     }
 
@@ -104,6 +122,8 @@ public class BranchService {
     public BranchResponse regenerateQr(Long id) {
         Branch b = find(id);
         b.rotateQrToken(QrCodes.newToken());
+        audit.record(AuditAction.BRANCH_QR_REISSUED, "BRANCH", b.getId(), b.getName(),
+                "Previously printed QR codes stopped working");
         return toResponse(b);
     }
 

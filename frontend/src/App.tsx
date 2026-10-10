@@ -7,6 +7,7 @@ import { AccountPage } from './pages/AccountPage';
 import { LoginPage } from './pages/LoginPage';
 import { AdminShell } from './pages/admin/AdminShell';
 import { AdminsPage } from './pages/admin/AdminsPage';
+import { HistoryLogPage } from './pages/admin/HistoryLogPage';
 import { BranchesPage } from './pages/admin/BranchesPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { LoginsPage } from './pages/admin/LoginsPage';
@@ -67,6 +68,7 @@ export function App() {
         <Route path="logins" element={<LoginsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="admins" element={<AdminsPage />} />
+        <Route path="history" element={<HistoryLogPage />} />
         <Route path="account" element={<AccountPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />

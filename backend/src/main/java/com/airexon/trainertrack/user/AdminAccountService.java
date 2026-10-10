@@ -1,5 +1,8 @@
 package com.airexon.trainertrack.user;
 
+import com.airexon.trainertrack.audit.AuditService.Diff;
+import com.airexon.trainertrack.audit.AuditService;
+import com.airexon.trainertrack.audit.AuditAction;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -21,8 +24,10 @@ public class AdminAccountService {
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final AuditService audit;
 
-    public AdminAccountService(UserRepository users, PasswordEncoder encoder) {
+    public AdminAccountService(UserRepository users, PasswordEncoder encoder, AuditService audit) {
+        this.audit = audit;
         this.users = users;
         this.encoder = encoder;
     }
@@ -39,8 +44,10 @@ public class AdminAccountService {
             throw ApiException.conflict("EMAIL_TAKEN", "A user with this email already exists");
         }
         PasswordPolicy.check(req.password());
-        return TrainerService.toResponse(users.save(new User(req.fullName().trim(), email,
-                TrainerService.blankToNull(req.phone()), encoder.encode(req.password()), Role.ADMIN)));
+        User u = users.save(new User(req.fullName().trim(), email, TrainerService.blankToNull(req.phone()),
+                encoder.encode(req.password()), Role.ADMIN));
+        audit.record(AuditAction.ADMIN_CREATED, "ADMIN", u.getId(), u.getFullName(), u.getEmail());
+        return TrainerService.toResponse(u);
     }
 
     @Transactional
@@ -50,9 +57,14 @@ public class AdminAccountService {
         if (!email.equalsIgnoreCase(u.getEmail()) && users.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflict("EMAIL_TAKEN", "A user with this email already exists");
         }
+        Diff diff = new Diff().field("name", u.getFullName(), req.fullName().trim()).field("email", u.getEmail(), email)
+                .field("phone", u.getPhone(), TrainerService.blankToNull(req.phone()));
         u.setFullName(req.fullName().trim());
         u.setEmail(email);
         u.setPhone(TrainerService.blankToNull(req.phone()));
+        if (!diff.isEmpty()) {
+            audit.record(AuditAction.ADMIN_UPDATED, "ADMIN", u.getId(), u.getFullName(), diff.toString());
+        }
         return TrainerService.toResponse(u);
     }
 
@@ -78,6 +90,8 @@ public class AdminAccountService {
             u.revokeTokens();
         }
         u.setActive(active);
+        audit.record(active ? AuditAction.ADMIN_REACTIVATED : AuditAction.ADMIN_DEACTIVATED, "ADMIN", u.getId(),
+                u.getFullName(), null);
         return TrainerService.toResponse(u);
     }
 
@@ -91,6 +105,7 @@ public class AdminAccountService {
         PasswordPolicy.check(newPassword);
         u.setPasswordHash(encoder.encode(newPassword));
         u.revokeTokens();
+        audit.record(AuditAction.ADMIN_PASSWORD_RESET, "ADMIN", u.getId(), u.getFullName(), null);
     }
 
     private User find(Long id) {

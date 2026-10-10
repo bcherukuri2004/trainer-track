@@ -1,6 +1,6 @@
 import { api } from './client';
 import type {
-  AdminDashboard, AuthEvent, ImportResult, Branch, EndSessionResponse, GpsResult, LoginResponse, Me, Page, QrResult,
+  AdminDashboard, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, GpsResult, LoginResponse, Me, Page, QrResult,
   ReportSlug, ReportTable, Session, Trainer, TrainerBranch, TrainerDashboard, TrainerDetail, VerificationAttempt,
 } from './types';
 
@@ -60,6 +60,7 @@ export const adminApi = {
   authEvents: (f: Filters) => api<Page<AuthEvent>>('GET', '/admin/auth-events', undefined, f),
   importCsv: (kind: 'trainers' | 'branches', csv: string, dryRun: boolean) =>
     api<ImportResult>('POST', `/admin/import/${kind}`, { csv, dryRun }),
+  audit: (f: Filters) => api<Page<AuditEntry>>('GET', '/admin/audit', undefined, f),
   report: (type: ReportSlug, from: string, to: string) =>
     api<ReportTable>('GET', `/admin/reports/${type}`, undefined, { from, to }),
 };

@@ -30,6 +30,8 @@ class HousekeepingTest extends ApiTestBase {
     SessionService sessionService;
     @Autowired
     AppProperties props;
+    @Autowired
+    com.airexon.trainertrack.audit.AuditService audit;
 
     String admin;
     String trainer;
@@ -54,7 +56,7 @@ class HousekeepingTest extends ApiTestBase {
                 props.bootstrapAdmin(), false, new AppProperties.Sessions(Duration.ofHours(12)),
                 new AppProperties.Retention(retentionDays));
         return new Housekeeping(sessions, verifications, sessionService,
-                Clock.offset(Clock.system(ZoneOffset.UTC), ahead), p);
+                Clock.offset(Clock.system(ZoneOffset.UTC), ahead), p, audit);
     }
 
     long startSession() throws Exception {
@@ -126,11 +128,11 @@ class HousekeepingTest extends ApiTestBase {
     void rejectsNonsenseConfig() {
         AppProperties bad = new AppProperties(props.timezone(), props.jwt(), props.cors(), props.security(), props.gps(),
                 props.bootstrapAdmin(), false, new AppProperties.Sessions(Duration.ZERO), new AppProperties.Retention(0));
-        assertThatThrownBy(() -> new Housekeeping(sessions, verifications, sessionService, Clock.systemUTC(), bad))
+        assertThatThrownBy(() -> new Housekeeping(sessions, verifications, sessionService, Clock.systemUTC(), bad, audit))
                 .isInstanceOf(IllegalStateException.class);
         AppProperties bad2 = new AppProperties(props.timezone(), props.jwt(), props.cors(), props.security(), props.gps(),
                 props.bootstrapAdmin(), false, new AppProperties.Sessions(Duration.ofHours(1)), new AppProperties.Retention(-1));
-        assertThatThrownBy(() -> new Housekeeping(sessions, verifications, sessionService, Clock.systemUTC(), bad2))
+        assertThatThrownBy(() -> new Housekeeping(sessions, verifications, sessionService, Clock.systemUTC(), bad2, audit))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

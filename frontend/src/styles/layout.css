@@ -141,3 +141,5 @@ table.data td:first-child { min-width: 160px; }
 tr.row-bad td { background: var(--bad-soft); }
 .err-list { margin: 0; padding-left: 16px; color: var(--bad); font-size: var(--fs-xs); }
 .modal:has(.import-preview) { width: min(920px, 100%); }
+
+.details-cell { max-width: 420px; overflow-wrap: anywhere; color: var(--text-muted); }

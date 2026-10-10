@@ -80,3 +80,8 @@ export interface ImportRow { line: number; values: string[]; errors: string[]; g
 export interface ImportResult {
   dryRun: boolean; imported: boolean; total: number; valid: number; invalid: number; columns: string[]; rows: ImportRow[];
 }
+
+export interface AuditEntry {
+  id: number; createdAt: string; actorId: number | null; actorName: string | null; action: string;
+  targetType: string; targetId: number | null; targetLabel: string | null; details: string | null;
+}

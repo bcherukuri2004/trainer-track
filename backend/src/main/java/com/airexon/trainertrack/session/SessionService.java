@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.airexon.trainertrack.audit.AuditAction;
+import com.airexon.trainertrack.audit.AuditService;
 import com.airexon.trainertrack.branch.Branch;
 import com.airexon.trainertrack.branch.BranchRepository;
 import com.airexon.trainertrack.common.ApiException;
@@ -46,11 +48,14 @@ public class SessionService {
     private final BranchRepository branches;
     private final VerificationService verification;
     private final VerificationThrottle throttle;
+    private final AuditService audit;
     private final Clock clock;
     private final ZoneId zone;
 
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
-            VerificationService verification, VerificationThrottle throttle, Clock clock, AppProperties props) {
+            VerificationService verification, VerificationThrottle throttle, Clock clock, AppProperties props,
+            AuditService audit) {
+        this.audit = audit;
         this.sessions = sessions;
         this.users = users;
         this.branches = branches;
@@ -164,6 +169,9 @@ public class SessionService {
         }
         s.complete(clock.instant(), EndReason.ADMIN_CLOSED, null, null, null, null, null);
         s.flag("Closed by administrator" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim()));
+        audit.record(AuditAction.SESSION_CLOSED_BY_ADMIN, "SESSION", s.getId(),
+                s.getTrainer().getFullName() + " at " + s.getBranch().getName(),
+                reason == null || reason.isBlank() ? null : reason.trim());
         return SessionMapper.toResponse(s);
     }
 
@@ -186,6 +194,8 @@ public class SessionService {
         Instant endAt = s.getStartedAt().plus(maxDuration);
         s.complete(endAt.isAfter(now) ? now : endAt, EndReason.AUTO_CLOSED, null, null, null, null, null);
         s.flag("Closed automatically after " + maxDuration.toHours() + " h without being ended");
+        audit.record(AuditAction.SESSION_AUTO_CLOSED, "SESSION", s.getId(),
+                s.getTrainer().getFullName() + " at " + s.getBranch().getName(), "Limit " + maxDuration.toHours() + " h");
         return true;
     }
 
