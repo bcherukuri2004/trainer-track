@@ -84,6 +84,18 @@ class ReportApiTest extends ApiTestBase {
     }
 
     @Test
+    void dashboardCountsTodaysTrainingTimeFromSessionsThatEndedToday() throws Exception {
+        String admin = adminToken();
+        String before = getAs("/api/admin/dashboard", admin).andReturn().getResponse().getContentAsString();
+        int startedBefore = com.jayway.jsonpath.JsonPath.read(before, "$.today.sessionsStarted");
+        int completedBefore = com.jayway.jsonpath.JsonPath.read(before, "$.today.sessionsCompleted");
+        seedOneSession(admin);
+        String after = getAs("/api/admin/dashboard", admin).andReturn().getResponse().getContentAsString();
+        assertThat((Integer) com.jayway.jsonpath.JsonPath.read(after, "$.today.sessionsStarted")).isEqualTo(startedBefore + 1);
+        assertThat((Integer) com.jayway.jsonpath.JsonPath.read(after, "$.today.sessionsCompleted")).isEqualTo(completedBefore + 1);
+    }
+
+    @Test
     void adminDashboardLoads() throws Exception {
         String admin = adminToken();
         seedOneSession(admin);

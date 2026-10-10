@@ -56,6 +56,10 @@ public interface TrainingSessionRepository
             + "and s.status = com.airexon.trainertrack.session.SessionStatus.COMPLETED")
     int eraseLocationsBefore(Instant cutoff);
 
+    @Query("select coalesce(sum(s.durationSeconds), 0) from TrainingSession s "
+            + "where s.status = com.airexon.trainertrack.session.SessionStatus.COMPLETED and s.endedAt >= :from")
+    long sumCompletedSecondsEndedSince(Instant from);
+
     long countByStatus(SessionStatus status);
 
     long countByStartedAtGreaterThanEqualAndStartedAtLessThan(Instant from, Instant to);

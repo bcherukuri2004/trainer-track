@@ -1,0 +1,101 @@
+# TrainerTrack CI: every push runs backend + frontend tests; merge requests and main also run the
+# browser (E2E + accessibility) suite against a real MySQL; main builds the Docker images.
+stages: [test, e2e, build]
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2"
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+backend:test:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  cache:
+    key: m2-$CI_COMMIT_REF_SLUG
+    paths: [.m2/]
+  script:
+    - cd backend
+    - ./mvnw -B test
+  artifacts:
+    when: always
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
+    paths: [backend/target/site/jacoco/]
+    expire_in: 14 days
+
+frontend:test:
+  stage: test
+  image: node:22
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths: [.npm/]
+  script:
+    - cd frontend
+    - npm ci
+    - npx oxlint src e2e
+    - npx vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura
+    - npm run build
+  coverage: '/Lines\s*:\s*([0-9.]+)%/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: frontend/coverage/cobertura-coverage.xml
+    paths: [frontend/dist/]
+    expire_in: 7 days
+
+e2e:
+  stage: e2e
+  image: mcr.microsoft.com/playwright:v1.64.0-noble
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: trainertrack
+    MYSQL_USER: tt
+    MYSQL_PASSWORD: tt_ci_pw
+    MYSQL_ROOT_PASSWORD: root_ci_pw
+    DB_URL: jdbc:mysql://mysql:3306/trainertrack
+    DB_USERNAME: tt
+    DB_PASSWORD: tt_ci_pw
+    ADMIN_EMAIL: admin@trainertrack.local
+    ADMIN_PASSWORD: Admin@12345
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openjdk-21-jre-headless > /dev/null
+  script:
+    - export JWT_SECRET="$(head -c 48 /dev/urandom | base64)"
+    - cd backend && ./mvnw -B -q package -DskipTests && cd ..
+    - java -jar backend/target/trainertrack-*.jar > backend.log 2>&1 &
+    - for i in $(seq 1 60); do curl -sf localhost:8080/actuator/health && break; sleep 2; done
+    - cd frontend && npm ci && npm run build
+    - npx vite preview --port 4173 --strictPort > ../preview.log 2>&1 &
+    - sleep 3
+    - E2E_BASE_URL=http://localhost:4173 npx playwright test
+  artifacts:
+    when: on_failure
+    paths: [frontend/test-results/, backend.log, preview.log]
+    expire_in: 7 days
+
+.docker:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - 'echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"'
+
+build:backend-image:
+  extends: .docker
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/backend:latest" backend
+    - docker push --all-tags "$CI_REGISTRY_IMAGE/backend"
+
+build:frontend-image:
+  extends: .docker
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/frontend:latest" frontend
+    - docker push --all-tags "$CI_REGISTRY_IMAGE/frontend"

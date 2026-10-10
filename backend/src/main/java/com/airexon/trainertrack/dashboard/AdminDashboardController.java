@@ -14,7 +14,6 @@ import com.airexon.trainertrack.branch.BranchRepository;
 import com.airexon.trainertrack.config.AppProperties;
 import com.airexon.trainertrack.session.SessionMapper;
 import com.airexon.trainertrack.session.SessionStatus;
-import com.airexon.trainertrack.session.TrainingSession;
 import com.airexon.trainertrack.session.TrainingSessionRepository;
 import com.airexon.trainertrack.session.dto.SessionDtos.SessionResponse;
 import com.airexon.trainertrack.user.Role;
@@ -61,11 +60,11 @@ public class AdminDashboardController {
     @Transactional(readOnly = true)
     public AdminDashboardResponse dashboard() {
         Instant startOfDay = LocalDate.now(clock.withZone(props.timezone())).atStartOfDay(props.timezone()).toInstant();
-        List<TrainingSession> todays = sessions
-                .findByStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtAsc(startOfDay, clock.instant().plusSeconds(1));
-        long completedSeconds = todays.stream().filter(s -> s.getDurationSeconds() != null)
-                .mapToLong(TrainingSession::getDurationSeconds).sum();
-        Today today = new Today(todays.size(),
+        long startedToday = sessions.countByStartedAtGreaterThanEqualAndStartedAtLessThan(startOfDay,
+                clock.instant().plusSeconds(1));
+        // Completed count and training time both describe sessions that finished today.
+        long completedSeconds = sessions.sumCompletedSecondsEndedSince(startOfDay);
+        Today today = new Today(startedToday,
                 sessions.countByStatusAndEndedAtGreaterThanEqual(SessionStatus.COMPLETED, startOfDay),
                 sessions.countByFlaggedTrueAndStartedAtGreaterThanEqual(startOfDay), completedSeconds,
                 verifications.countBySuccessTrueAndCreatedAtGreaterThanEqual(startOfDay),
