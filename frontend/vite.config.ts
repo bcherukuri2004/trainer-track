@@ -2,15 +2,21 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/**
+ * Keep the browser's Host header (changeOrigin: false) so the backend sees a same-origin request,
+ * exactly like the production nginx proxy does. Otherwise CORS rejects the Origin header.
+ */
+const apiProxy = { target: 'http://localhost:8080', changeOrigin: false };
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': apiProxy },
   },
   preview: {
     port: 4173,
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': apiProxy },
   },
   test: {
     environment: 'jsdom',
