@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { trainerApi, type Coords } from '../../api/endpoints';
 import type { GpsResult, QrResult } from '../../api/types';
 import { QrScanner } from '../../components/QrScanner';
@@ -69,6 +70,9 @@ export function StartFlow() {
     }
   }, [branchId]);
 
+  const onScanResult = useCallback((t: string) => { void onScan(t); }, [onScan]);
+  const onScanCancel = useCallback(() => setScanning(false), []);
+
   const start = useMutation({
     mutationFn: async () => {
       if (!branchId || !qrPayload || !coords) throw new Error('Complete the steps above first.');
@@ -82,6 +86,22 @@ export function StartFlow() {
     onSuccess: () => {
       toast('Session started');
       void qc.invalidateQueries({ queryKey: ['trainer'] });
+    },
+    onError: (err) => {
+      if (!(err instanceof ApiError)) return;
+      if (err.code === 'SESSION_ALREADY_ACTIVE') {
+        // Started on another device: show that session instead.
+        void qc.invalidateQueries({ queryKey: ['trainer'] });
+      } else if (err.code.startsWith('QR_')) {
+        // e.g. the code was reissued since the scan: send the trainer back to step 3.
+        setQr({ success: false, failureReason: null, message: err.message });
+        setQrPayload(null);
+      } else if (['OUT_OF_RANGE', 'LOW_ACCURACY', 'LOCATION_UNAVAILABLE'].includes(err.code)) {
+        setGps(null);
+        setGpsError(err.message);
+        setQr(null);
+        setQrPayload(null);
+      }
     },
   });
 
@@ -135,7 +155,7 @@ export function StartFlow() {
               {qr ? 'Scan again' : 'Open camera'}
             </button>
           )}
-          {scanning && <QrScanner onResult={(t) => void onScan(t)} onCancel={() => setScanning(false)} />}
+          {scanning && <QrScanner onResult={onScanResult} onCancel={onScanCancel} />}
           {qr && <p className={`small ${qr.success ? '' : 'text-bad'}`} role="status">{qr.message}.</p>}
         </Step>
 

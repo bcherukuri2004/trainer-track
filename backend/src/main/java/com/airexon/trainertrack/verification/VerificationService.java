@@ -43,7 +43,8 @@ public class VerificationService {
             return gpsFail(branch, -1, accuracy, VerificationFailure.LOCATION_UNAVAILABLE);
         }
         double distance = round1(Geo.distanceMeters(lat, lng, branch.getLatitude(), branch.getLongitude()));
-        if (accuracy != null && (accuracy.isNaN() || accuracy > maxAccuracy)) {
+        // A fix without a reported accuracy can't prove presence, so treat it as imprecise.
+        if (accuracy == null || accuracy.isNaN() || accuracy > maxAccuracy) {
             return gpsFail(branch, distance, accuracy, VerificationFailure.LOW_ACCURACY);
         }
         if (distance > branch.getRadiusMeters()) {

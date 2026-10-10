@@ -61,6 +61,13 @@ class DateRangeAndPasswordTest {
     }
 
     @Test
+    void measuresBcryptLimitInBytesNotCharacters() {
+        // 30 Telugu characters = 90 UTF-8 bytes: under 72 characters but over BCrypt's 72-byte limit.
+        assertThatThrownBy(() -> PasswordPolicy.check("a1" + "శ".repeat(30))).isInstanceOf(ApiException.class);
+        assertThatCode(() -> PasswordPolicy.check("a1" + "శ".repeat(20))).doesNotThrowAnyException();
+    }
+
+    @Test
     void acceptsReasonablePasswords() {
         assertThatCode(() -> PasswordPolicy.check("Trainer@123")).doesNotThrowAnyException();
         assertThatCode(() -> PasswordPolicy.check("a1" + "x".repeat(70))).doesNotThrowAnyException();

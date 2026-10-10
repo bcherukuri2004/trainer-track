@@ -63,7 +63,9 @@ async function send(method: string, path: string, body?: unknown, query?: Query)
   } catch {
     throw new ApiError(0, 'NETWORK', 'No connection to the server. Check your internet and try again.');
   }
-  if (res.status === 401 && token && path !== '/auth/login') {
+  // Only react if the token that failed is still the current one; a stale in-flight request
+  // (e.g. sent just before a password change issued a new token) must not log the user out.
+  if (res.status === 401 && token && path !== '/auth/login' && tokenStore.get() === token) {
     tokenStore.set(null);
     onUnauthorized();
   }

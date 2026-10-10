@@ -80,6 +80,9 @@ test.describe('admin', () => {
     await page.getByLabel('Search').fill(code);
     await page.getByRole('row', { name: new RegExp(code) }).getByRole('button', { name: 'QR code' }).click();
     await expect(page.getByRole('img', { name: new RegExp(`QR code for UI Branch ${code}`) })).toBeVisible();
+    // The typed code is not on the printable sheet; it sits in a collapsed section on screen only.
+    await expect(page.getByText(new RegExp(`TRAINERTRACK\\|v1\\|${code}\\|`))).toBeHidden();
+    await page.getByText('Typed code for trainers whose camera doesn’t work').click();
     await expect(page.getByText(new RegExp(`TRAINERTRACK\\|v1\\|${code}\\|`))).toBeVisible();
   });
 });

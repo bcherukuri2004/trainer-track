@@ -204,6 +204,53 @@ class SessionFlowApiTest extends ApiTestBase {
     }
 
     @Test
+    void endingWithoutAccuracyIsFlagged() throws Exception {
+        long sid = id(start(LAT));
+        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer, "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(true))
+                .andExpect(jsonPath("$.finalCheck.failureReason").value("LOW_ACCURACY"));
+    }
+
+    @Test
+    void floodingFailedChecksIsThrottled() throws Exception {
+        String far = "{\"branchId\":" + branchId + ",\"latitude\":" + FAR_LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}";
+        for (int i = 0; i < 30; i++) {
+            perform(post("/api/trainer/verify/gps"), trainer, far).andExpect(status().isOk());
+        }
+        perform(post("/api/trainer/verify/gps"), trainer, far).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, qr))
+                .andExpect(status().isTooManyRequests());
+        getAs("/api/admin/verifications?trainerId=" + trainerId, admin).andExpect(jsonPath("$.totalElements").value(30));
+    }
+
+    @Test
+    void deactivatedTrainerCannotStartEvenWithoutTokenCheck() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+            perform(patch("/api/admin/trainers/" + trainerId + "/status"), admin, "{\"active\":false}");
+            sessionService.start(trainerId, new StartSessionRequest(branchId, LAT, LNG, 10.0, qr, null));
+        }).isInstanceOf(ApiException.class).hasMessageContaining("deactivated");
+    }
+
+    @Test
+    void endAndAdminCloseRacingLeaveOneConsistentOutcome() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            long sid = id(start(LAT));
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            Future<Integer> end = pool.submit(() -> perform(post("/api/trainer/sessions/" + sid + "/end"), trainer,
+                    "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}").andReturn().getResponse().getStatus());
+            Future<Integer> close = pool.submit(() -> perform(post("/api/admin/sessions/" + sid + "/close"), admin, null)
+                    .andReturn().getResponse().getStatus());
+            int a = end.get();
+            int b = close.get();
+            pool.shutdown();
+            assertThat(List.of(a, b)).containsExactlyInAnyOrder(200, 409);
+            String s = getAs("/api/admin/sessions/" + sid, admin).andReturn().getResponse().getContentAsString();
+            assertThat(str(s, "$.endReason")).isEqualTo(a == 200 ? "TRAINER_ENDED" : "ADMIN_CLOSED");
+        }
+    }
+
+    @Test
     void canEndEvenIfBranchWasDeactivatedMeanwhile() throws Exception {
         long sid = id(start(LAT));
         perform(patch("/api/admin/branches/" + branchId + "/status"), admin, "{\"active\":false}");

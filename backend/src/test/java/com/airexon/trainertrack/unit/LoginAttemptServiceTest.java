@@ -39,52 +39,61 @@ class LoginAttemptServiceTest {
             new AppProperties.Security(5, Duration.ofMinutes(15)), null, null, false), clock);
 
     @Test
-    void locksAfterFiveFailuresCaseInsensitively() {
-        for (int i = 0; i < 4; i++) {
-            svc.recordFailure("A@x.com");
-        }
-        assertThat(svc.isLocked("a@x.com")).isFalse();
-        svc.recordFailure(" a@X.com ");
-        assertThat(svc.isLocked("a@x.com")).isTrue();
-        assertThat(svc.isLocked("b@x.com")).isFalse();
-    }
-
-    @Test
-    void unlocksAfterLockoutExpires() {
+    void allowsFiveAttemptsThenBlocks() {
         for (int i = 0; i < 5; i++) {
-            svc.recordFailure("a@x.com");
+            assertThat(svc.tryAcquire("user:1", "1.1.1.1")).isTrue();
         }
-        clock.now = clock.now.plus(Duration.ofMinutes(15)).minusSeconds(1);
-        assertThat(svc.isLocked("a@x.com")).isTrue();
-        clock.now = clock.now.plusSeconds(2);
-        assertThat(svc.isLocked("a@x.com")).isFalse();
-        svc.recordFailure("a@x.com"); // fresh window: one failure is not a lock
-        assertThat(svc.isLocked("a@x.com")).isFalse();
+        assertThat(svc.tryAcquire("user:1", "1.1.1.1")).isFalse();
+        assertThat(svc.isLocked("user:1")).isTrue();
+        assertThat(svc.tryAcquire("user:2", "1.1.1.1")).isTrue(); // other accounts unaffected
     }
 
     @Test
-    void successResetsCounter() {
+    void blockedAttemptsDoNotExtendOrCount() {
+        for (int i = 0; i < 5; i++) {
+            svc.tryAcquire("user:1", "1.1.1.1");
+        }
+        for (int i = 0; i < 50; i++) {
+            assertThat(svc.tryAcquire("user:1", "1.1.1.1")).isFalse();
+        }
+        clock.now = clock.now.plus(Duration.ofMinutes(15));
+        assertThat(svc.tryAcquire("user:1", "1.1.1.1")).isTrue();
+    }
+
+    @Test
+    void successClearsTheAccount() {
         for (int i = 0; i < 4; i++) {
-            svc.recordFailure("a@x.com");
+            svc.tryAcquire("user:1", "1.1.1.1");
         }
-        svc.recordSuccess("a@x.com");
-        svc.recordFailure("a@x.com");
-        assertThat(svc.isLocked("a@x.com")).isFalse();
+        svc.recordSuccess("user:1");
+        for (int i = 0; i < 5; i++) {
+            assertThat(svc.tryAcquire("user:1", "1.1.1.1")).isTrue();
+        }
     }
 
     @Test
-    void oldFailuresOutsideWindowDoNotAccumulate() {
-        for (int i = 0; i < 4; i++) {
-            svc.recordFailure("a@x.com");
+    void oneIpCannotSprayManyAccounts() {
+        int allowed = 0;
+        for (int i = 0; i < 100; i++) {
+            if (svc.tryAcquire("email:victim" + i + "@x.com", "6.6.6.6")) {
+                allowed++;
+                svc.recordFailure("6.6.6.6");
+            }
         }
-        clock.now = clock.now.plus(Duration.ofMinutes(16));
-        svc.recordFailure("a@x.com");
-        assertThat(svc.isLocked("a@x.com")).isFalse();
+        assertThat(allowed).isEqualTo(20);
+        assertThat(svc.tryAcquire("email:new@x.com", "7.7.7.7")).isTrue(); // other IPs fine
     }
 
     @Test
-    void nullEmailDoesNotThrow() {
-        svc.recordFailure(null);
-        assertThat(svc.isLocked(null)).isFalse();
+    void successfulLoginsFromASharedOfficeIpNeverBlock() {
+        for (int i = 0; i < 500; i++) {
+            assertThat(svc.tryAcquire("user:" + i, "10.0.0.1")).isTrue();
+            svc.recordSuccess("user:" + i);
+        }
+    }
+
+    @Test
+    void nullIpIsHandled() {
+        assertThat(svc.tryAcquire("user:9", null)).isTrue();
     }
 }

@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "users")
@@ -43,6 +44,10 @@ public class User {
     /** Bumped on logout, deactivation and password change so every older JWT stops working. */
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "last_login_at")
     private Instant lastLoginAt;

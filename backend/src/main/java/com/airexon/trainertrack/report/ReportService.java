@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.airexon.trainertrack.branch.Branch;
 import com.airexon.trainertrack.branch.BranchRepository;
+import com.airexon.trainertrack.common.ApiException;
 import com.airexon.trainertrack.common.DateRange;
 import com.airexon.trainertrack.config.AppProperties;
 import com.airexon.trainertrack.session.SessionStatus;
@@ -33,6 +34,9 @@ import com.airexon.trainertrack.verification.VerificationAttemptRepository;
 
 @Service
 public class ReportService {
+
+    /** Keeps a single report comfortably in memory. */
+    static final long MAX_SOURCE_ROWS = 250_000;
 
     private final TrainingSessionRepository sessions;
     private final VerificationAttemptRepository verifications;
@@ -54,6 +58,12 @@ public class ReportService {
     @Transactional(readOnly = true)
     public ReportTable build(ReportType type, LocalDate from, LocalDate to) {
         DateRange range = DateRange.of(from, to, zone);
+        long rows = sessions.countByStartedAtGreaterThanEqualAndStartedAtLessThan(range.start(), range.end())
+                + verifications.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(range.start(), range.end());
+        if (rows > MAX_SOURCE_ROWS) {
+            throw ApiException.badRequest("RANGE_TOO_LARGE",
+                    "Too much data for one report. Choose a shorter date range");
+        }
         return switch (type) {
             case DAILY_SUMMARY -> dailySummary(range, from, to);
             case SESSIONS -> sessionsReport(range, from, to);

@@ -3,7 +3,6 @@ package com.airexon.trainertrack.auth;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Service;
@@ -11,61 +10,91 @@ import org.springframework.stereotype.Service;
 import com.airexon.trainertrack.config.AppProperties;
 
 /**
- * Locks an email out for a while after too many failed logins, to slow down password guessing.
+ * Throttles password guessing. Each attempt is counted <em>before</em> the password is checked, so a burst
+ * of parallel requests cannot slip past the limit, and a success clears the account's counter.
+ * Keys are per account (or per typed email for unknown accounts) and, with a higher limit, per IP address.
  * In-memory: fine for the single-instance deployment this project targets.
  */
 @Service
 public class LoginAttemptService {
 
-    private final int maxFailures;
-    private final Duration lockout;
+    /** An IP can make this many times more failed attempts than one account, to allow shared office NAT. */
+    static final int IP_MULTIPLIER = 4;
+
+    private final int maxPerAccount;
+    private final Duration window;
     private final Clock clock;
-    private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Counter> counters = new ConcurrentHashMap<>();
 
     public LoginAttemptService(AppProperties props, Clock clock) {
-        this.maxFailures = props.security().maxFailedLogins();
-        this.lockout = props.security().lockoutDuration();
+        this.maxPerAccount = props.security().maxFailedLogins();
+        this.window = props.security().lockoutDuration();
         this.clock = clock;
     }
 
-    public boolean isLocked(String email) {
-        Attempts a = attempts.get(key(email));
-        return a != null && a.lockedUntil != null && clock.instant().isBefore(a.lockedUntil);
+    /**
+     * Counts one attempt for the account up front (so parallel guesses can't race past the limit).
+     * Returns false, counting nothing, if the account or the IP is already over its limit.
+     */
+    public boolean tryAcquire(String accountKey, String ip) {
+        Instant now = clock.instant();
+        if (isOver(accountKey, maxPerAccount, now) || isOver(ipKey(ip), maxPerAccount * IP_MULTIPLIER, now)) {
+            return false;
+        }
+        increment(accountKey, now);
+        prune(now);
+        return true;
     }
 
-    public void recordFailure(String email) {
-        Instant now = clock.instant();
-        attempts.compute(key(email), (k, a) -> {
-            if (a == null || (a.lockedUntil != null && !now.isBefore(a.lockedUntil))
-                    || now.isAfter(a.firstFailure.plus(lockout))) {
-                a = new Attempts(now);
+    /** A wrong password: counts against the IP too, so spraying many accounts from one address is capped. */
+    public void recordFailure(String ip) {
+        increment(ipKey(ip), clock.instant());
+    }
+
+    /** Successful login clears the account's counter. The IP's failures stay. */
+    public void recordSuccess(String accountKey) {
+        counters.remove(accountKey);
+    }
+
+    private static String ipKey(String ip) {
+        return "ip:" + (ip == null ? "" : ip);
+    }
+
+    public boolean isLocked(String accountKey) {
+        return isOver(accountKey, maxPerAccount, clock.instant());
+    }
+
+    private boolean isOver(String key, int max, Instant now) {
+        Counter c = counters.get(key);
+        return c != null && !expired(c, now) && c.count >= max;
+    }
+
+    private void increment(String key, Instant now) {
+        counters.compute(key, (k, c) -> {
+            if (c == null || expired(c, now)) {
+                c = new Counter(now);
             }
-            a.count++;
-            if (a.count >= maxFailures) {
-                a.lockedUntil = now.plus(lockout);
-            }
-            return a;
+            c.count++;
+            return c;
         });
-        if (attempts.size() > 10_000) {
-            attempts.entrySet().removeIf(e -> now.isAfter(e.getValue().firstFailure.plus(lockout.multipliedBy(2))));
+    }
+
+    private boolean expired(Counter c, Instant now) {
+        return !now.isBefore(c.windowStart.plus(window));
+    }
+
+    private void prune(Instant now) {
+        if (counters.size() > 10_000) {
+            counters.entrySet().removeIf(e -> expired(e.getValue(), now));
         }
     }
 
-    public void recordSuccess(String email) {
-        attempts.remove(key(email));
-    }
-
-    private static String key(String email) {
-        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static final class Attempts {
-        final Instant firstFailure;
+    private static final class Counter {
+        final Instant windowStart;
         int count;
-        Instant lockedUntil;
 
-        Attempts(Instant firstFailure) {
-            this.firstFailure = firstFailure;
+        Counter(Instant windowStart) {
+            this.windowStart = windowStart;
         }
     }
 }

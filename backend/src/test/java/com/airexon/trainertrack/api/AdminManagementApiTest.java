@@ -137,6 +137,26 @@ class AdminManagementApiTest extends ApiTestBase {
     }
 
     @Test
+    void racingDuplicateCreatesGiveA409NotA500() throws Exception {
+        String admin = adminToken();
+        String email = "race" + next() + "@t.io";
+        String body = "{\"fullName\":\"Racer\",\"email\":\"" + email + "\",\"password\":\"Passw0rd1\"}";
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.List<java.util.concurrent.Future<Integer>> rs = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            rs.add(pool.submit(() -> perform(post("/api/admin/trainers"), admin, body).andReturn().getResponse().getStatus()));
+        }
+        int created = 0;
+        for (var f : rs) {
+            int st = f.get();
+            org.assertj.core.api.Assertions.assertThat(st).isIn(201, 409);
+            created += st == 201 ? 1 : 0;
+        }
+        pool.shutdown();
+        org.assertj.core.api.Assertions.assertThat(created).isEqualTo(1);
+    }
+
+    @Test
     void pageSizeIsClamped() throws Exception {
         String admin = adminToken();
         getAs("/api/admin/trainers?size=100000&page=-5", admin).andExpect(status().isOk())

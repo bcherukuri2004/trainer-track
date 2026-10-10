@@ -57,6 +57,19 @@ describe('api', () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 
+  it('ignores a 401 for a token that has since been replaced', async () => {
+    tokenStore.set('old');
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => {
+      tokenStore.set('new'); // password change landed while this request was in flight
+      return new Response(JSON.stringify({ code: 'UNAUTHORIZED', message: 'x' }), { status: 401 });
+    }));
+    await api<never>('GET', '/trainer/dashboard').catch(() => {});
+    expect(tokenStore.get()).toBe('new');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('does not treat a failed login as a session expiry', async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
