@@ -30,6 +30,11 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     @Query("update User u set u.lastLoginAt = :at where u.id = :id")
     int touchLastLogin(Long id, java.time.Instant at);
 
+    /** Locks every admin row, so "never leave zero active admins" can't be raced. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.role = :role order by u.id")
+    List<User> findByRoleForUpdate(Role role);
+
     /** Row lock used to serialise session start/end for one trainer. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
