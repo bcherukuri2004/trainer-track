@@ -1,0 +1,59 @@
+:root {
+  --ink: #0e3b3c;
+  --ink-strong: #082a2b;
+  --ink-soft: #d8e7e4;
+  --bg: #f5f7f6;
+  --surface: #ffffff;
+  --surface-sunk: #edf1ef;
+  --text: #1d2a2b;
+  --text-muted: #5b6b6c;
+  --line: #d9e1df;
+  --ok: #1e8e57;
+  --ok-soft: #e1f3e9;
+  --warn: #b86e00;
+  --warn-soft: #fcefd9;
+  --bad: #b8322a;
+  --bad-soft: #f9e2df;
+  --focus: #2a7fbf;
+  --on-ink: #ffffff;
+
+  --font: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.625rem;
+  --fs-2xl: 2.25rem;
+  --fs-timer: clamp(2.75rem, 12vw, 3.75rem);
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 18px;
+  --space: 8px;
+  --shadow-pass: 0 1px 0 var(--line), 0 12px 32px -18px rgba(14, 59, 60, 0.45);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #7fc8c0;
+    --ink-strong: #a9e0d9;
+    --ink-soft: #17383a;
+    --bg: #0f1717;
+    --surface: #162122;
+    --surface-sunk: #1b2829;
+    --text: #e3ecea;
+    --text-muted: #9bb0ad;
+    --line: #2a3a3b;
+    --ok: #4cc488;
+    --ok-soft: #173426;
+    --warn: #f0aa3c;
+    --warn-soft: #3a2b12;
+    --bad: #ef7b72;
+    --bad-soft: #3d1c1a;
+    --focus: #7fb8e6;
+    --on-ink: #08201f;
+    --shadow-pass: 0 1px 0 var(--line), 0 12px 32px -18px rgba(0, 0, 0, 0.8);
+    color-scheme: dark;
+  }
+}
