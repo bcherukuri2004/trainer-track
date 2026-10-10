@@ -3,13 +3,14 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../auth/AuthContext';
+import { ToastHost } from '../components/ui';
 
 export function renderApp(ui: ReactElement, route = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>
-        <AuthProvider>{ui}</AuthProvider>
+        <AuthProvider>{ui}<ToastHost /></AuthProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
