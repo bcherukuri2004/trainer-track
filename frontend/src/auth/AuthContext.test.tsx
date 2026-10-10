@@ -72,3 +72,22 @@ describe('sign-in expiring mid-use', () => {
     expect(screen.queryByText(/Your sign-in expired/)).not.toBeInTheDocument();
   });
 });
+
+describe('signing out in another tab', () => {
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); sessionStorage.clear(); });
+
+  it('sends this tab to the sign-in page too', async () => {
+    localStorage.setItem('tt.token', 'shared');
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+      if (url.includes('/auth/me')) return json({ id: 1, fullName: 'A', email: 'a@x.io', role: 'ADMIN' });
+      if (url.includes('/admin/trainers')) return json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      return json([]);
+    }));
+    renderApp(<App />, '/admin/trainers');
+    expect(await screen.findByRole('heading', { name: 'Trainers' })).toBeInTheDocument();
+    localStorage.removeItem('tt.token');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tt.token', oldValue: 'shared', newValue: null }));
+    expect(await screen.findByRole('heading', { name: 'Sign in to TrainerTrack' })).toBeInTheDocument();
+  });
+});

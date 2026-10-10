@@ -133,7 +133,7 @@ public class SessionService {
     @Transactional
     public EndSessionResponse end(Long trainerId, Long sessionId, EndSessionRequest req) {
         User trainer = users.findByIdForUpdate(trainerId).orElseThrow(() -> ApiException.notFound("Trainer"));
-        TrainingSession s = sessions.findWithDetailsById(sessionId)
+        TrainingSession s = sessions.findWithDetailsByIdForUpdate(sessionId)
                 .filter(x -> x.getTrainer().getId().equals(trainerId))
                 .orElseThrow(() -> ApiException.notFound("Session"));
         if (s.getStatus() != SessionStatus.ACTIVE) {
@@ -163,7 +163,9 @@ public class SessionService {
         // Take the same per-trainer lock as start/end before reading the session, so they serialise.
         Long trainerId = sessions.findTrainerIdById(sessionId).orElseThrow(() -> ApiException.notFound("Session"));
         users.findByIdForUpdate(trainerId);
-        TrainingSession s = sessions.findWithDetailsById(sessionId).orElseThrow(() -> ApiException.notFound("Session"));
+        // Locking read: on MySQL a plain read here could return the snapshot from before we waited for the lock.
+        TrainingSession s = sessions.findWithDetailsByIdForUpdate(sessionId)
+                .orElseThrow(() -> ApiException.notFound("Session"));
         if (s.getStatus() != SessionStatus.ACTIVE) {
             throw ApiException.conflict("SESSION_NOT_ACTIVE", "This session has already ended");
         }
@@ -186,7 +188,7 @@ public class SessionService {
             return false;
         }
         users.findByIdForUpdate(trainerId);
-        TrainingSession s = sessions.findWithDetailsById(sessionId).orElse(null);
+        TrainingSession s = sessions.findWithDetailsByIdForUpdate(sessionId).orElse(null);
         if (s == null || s.getStatus() != SessionStatus.ACTIVE) {
             return false;
         }

@@ -7,7 +7,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -88,9 +88,9 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(409, "CONFLICT", "That conflicts with existing data. Refresh and try again"));
     }
 
-    /** Someone else changed the same record at the same moment. */
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ResponseEntity<ErrorResponse> handleOptimisticLock(OptimisticLockingFailureException ex) {
+    /** Someone else changed the same record at the same moment (optimistic lock, deadlock, lock timeout). */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ConcurrencyFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.of(409, "CONCURRENT_UPDATE",
                 "This was changed at the same time by someone else. Refresh and try again"));
     }

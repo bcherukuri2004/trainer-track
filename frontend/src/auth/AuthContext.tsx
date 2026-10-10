@@ -39,6 +39,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [clear]);
 
+  // Another tab signed out or signed in as someone else: follow it instead of acting on stale state.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'tt.token' && e.key !== null) return;
+      if (!tokenStore.get()) {
+        setUser(null);
+        queryClient.clear();
+      } else {
+        queryClient.clear();
+        setBootTry((n) => n + 1); // reload the profile for the new token
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [queryClient]);
+
   useEffect(() => {
     if (!tokenStore.get()) return;
     setLoading(true);
