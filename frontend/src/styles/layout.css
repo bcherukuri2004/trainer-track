@@ -134,3 +134,10 @@ td.actions { white-space: nowrap; text-align: right; }
 
 /* Keep the first (name) column readable when tables get tight */
 table.data td:first-child { min-width: 160px; }
+
+/* CSV import preview */
+.import-preview { max-height: 45vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.import-preview td:first-child { min-width: 0; }
+tr.row-bad td { background: var(--bad-soft); }
+.err-list { margin: 0; padding-left: 16px; color: var(--bad); font-size: var(--fs-xs); }
+.modal:has(.import-preview) { width: min(920px, 100%); }

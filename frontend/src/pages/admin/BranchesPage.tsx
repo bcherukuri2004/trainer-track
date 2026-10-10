@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { adminApi, type BranchInput } from '../../api/endpoints';
 import type { Branch } from '../../api/types';
 import { QrImage } from '../../components/QrImage';
+import { ImportDialog } from '../../components/ImportDialog';
 import { ErrorBox, Field, Modal, PageLoading, Pagination, Spinner, toast } from '../../components/ui';
 import { formatDate, formatMeters } from '../../lib/format';
 import { getPosition } from '../../lib/geo';
@@ -141,6 +142,7 @@ export function BranchesPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [importing, setImporting] = useState(false);
   const list = useQuery({
     queryKey: ['admin', 'branches', q, page],
     queryFn: () => adminApi.branches({ q, page, size: 20 }),
@@ -158,7 +160,10 @@ export function BranchesPage() {
     <div className="stack">
       <div className="spread">
         <h1>Branches</h1>
-        <button className="btn" type="button" onClick={() => setDialog({ kind: 'new' })}>Add branch</button>
+        <div className="row">
+          <button className="btn btn-secondary" type="button" onClick={() => setImporting(true)}>Import CSV</button>
+          <button className="btn" type="button" onClick={() => setDialog({ kind: 'new' })}>Add branch</button>
+        </div>
       </div>
       <div className="filters">
         <div className="field grow">
@@ -208,6 +213,7 @@ export function BranchesPage() {
       {dialog?.kind === 'new' && <Modal title="Add branch" onClose={close}><BranchForm branch={null} onDone={close} /></Modal>}
       {dialog?.kind === 'edit' && <Modal title="Edit branch" onClose={close}><BranchForm branch={dialog.branch} onDone={close} /></Modal>}
       {dialog?.kind === 'qr' && <Modal title="Branch QR code" onClose={close}><QrSheet branch={dialog.branch} /></Modal>}
+      {importing && <ImportDialog kind="branches" onClose={() => setImporting(false)} />}
     </div>
   );
 }

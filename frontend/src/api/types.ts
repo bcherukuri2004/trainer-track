@@ -75,3 +75,8 @@ export interface AdminDashboard {
 
 export interface ReportTable { title: string; from: string; to: string; headers: string[]; rows: (string | number | null)[][] }
 export type ReportSlug = 'daily-summary' | 'sessions' | 'trainer-activity' | 'branch-activity' | 'verifications';
+
+export interface ImportRow { line: number; values: string[]; errors: string[]; generatedPassword: string | null }
+export interface ImportResult {
+  dryRun: boolean; imported: boolean; total: number; valid: number; invalid: number; columns: string[]; rows: ImportRow[];
+}

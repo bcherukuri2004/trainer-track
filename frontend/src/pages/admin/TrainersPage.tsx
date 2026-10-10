@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError } from '../../api/client';
 import { adminApi, type TrainerInput } from '../../api/endpoints';
 import type { Trainer } from '../../api/types';
+import { ImportDialog } from '../../components/ImportDialog';
 import { ErrorBox, Field, Modal, PageLoading, Pagination, Spinner, toast } from '../../components/ui';
 import { formatDate, formatDateTime, formatDuration } from '../../lib/format';
 
@@ -94,6 +95,7 @@ export function TrainersPage() {
   const [active, setActive] = useState('');
   const [page, setPage] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [importing, setImporting] = useState(false);
   const list = useQuery({
     queryKey: ['admin', 'trainers', q, active, page],
     queryFn: () => adminApi.trainers({ q, active, page, size: 20 }),
@@ -113,7 +115,10 @@ export function TrainersPage() {
     <div className="stack">
       <div className="spread">
         <h1>Trainers</h1>
-        <button className="btn" type="button" onClick={() => setDialog({ kind: 'new' })}>Add trainer</button>
+        <div className="row">
+          <button className="btn btn-secondary" type="button" onClick={() => setImporting(true)}>Import CSV</button>
+          <button className="btn" type="button" onClick={() => setDialog({ kind: 'new' })}>Add trainer</button>
+        </div>
       </div>
       <div className="filters">
         <div className="field grow">
@@ -181,6 +186,7 @@ export function TrainersPage() {
           </div>
         </Modal>
       )}
+      {importing && <ImportDialog kind="trainers" onClose={() => setImporting(false)} />}
     </div>
   );
 }
