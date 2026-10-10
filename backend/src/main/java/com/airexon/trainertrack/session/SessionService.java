@@ -167,6 +167,28 @@ public class SessionService {
         return SessionMapper.toResponse(s);
     }
 
+    /**
+     * Closes one session that ran past the maximum duration. Returns false if it was already ended.
+     * Takes the trainer row lock like start/end/admin close, so it can't race them.
+     */
+    @Transactional
+    public boolean autoClose(Long sessionId, java.time.Duration maxDuration, Instant now) {
+        Long trainerId = sessions.findTrainerIdById(sessionId).orElse(null);
+        if (trainerId == null) {
+            return false;
+        }
+        users.findByIdForUpdate(trainerId);
+        TrainingSession s = sessions.findWithDetailsById(sessionId).orElse(null);
+        if (s == null || s.getStatus() != SessionStatus.ACTIVE) {
+            return false;
+        }
+        // End at the limit, not "now", so a forgotten session doesn't inflate training hours.
+        Instant endAt = s.getStartedAt().plus(maxDuration);
+        s.complete(endAt.isAfter(now) ? now : endAt, EndReason.AUTO_CLOSED, null, null, null, null, null);
+        s.flag("Closed automatically after " + maxDuration.toHours() + " h without being ended");
+        return true;
+    }
+
     @Transactional(readOnly = true)
     public Optional<SessionResponse> active(Long trainerId) {
         return sessions.findFirstByTrainerIdAndStatus(trainerId, SessionStatus.ACTIVE).map(SessionMapper::toResponse);

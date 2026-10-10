@@ -36,7 +36,7 @@ class LoginAttemptServiceTest {
 
     private final MutableClock clock = new MutableClock();
     private final LoginAttemptService svc = new LoginAttemptService(new AppProperties(ZoneOffset.UTC, null, null,
-            new AppProperties.Security(5, Duration.ofMinutes(15)), null, null, false), clock);
+            new AppProperties.Security(5, Duration.ofMinutes(15)), null, null, false, null, null), clock);
 
     @Test
     void allowsFiveAttemptsThenBlocks() {
@@ -74,13 +74,13 @@ class LoginAttemptServiceTest {
     @Test
     void oneIpCannotSprayManyAccounts() {
         int allowed = 0;
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 200; i++) {
             if (svc.tryAcquire("email:victim" + i + "@x.com", "6.6.6.6")) {
                 allowed++;
                 svc.recordFailure("6.6.6.6");
             }
         }
-        assertThat(allowed).isEqualTo(20);
+        assertThat(allowed).isEqualTo(50);
         assertThat(svc.tryAcquire("email:new@x.com", "7.7.7.7")).isTrue(); // other IPs fine
     }
 

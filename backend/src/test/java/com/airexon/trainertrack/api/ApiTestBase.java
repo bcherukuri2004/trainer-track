@@ -30,6 +30,14 @@ abstract class ApiTestBase {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    com.airexon.trainertrack.auth.LoginAttemptService loginAttempts;
+
+    @org.junit.jupiter.api.BeforeEach
+    void resetLoginThrottle() {
+        loginAttempts.clear();
+    }
+
     static int next() {
         return SEQ.incrementAndGet();
     }

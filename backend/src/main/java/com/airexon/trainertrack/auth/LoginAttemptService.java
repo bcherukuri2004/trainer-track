@@ -18,8 +18,8 @@ import com.airexon.trainertrack.config.AppProperties;
 @Service
 public class LoginAttemptService {
 
-    /** An IP can make this many times more failed attempts than one account, to allow shared office NAT. */
-    static final int IP_MULTIPLIER = 4;
+    /** An IP can make this many times more failed attempts than one account: offices share one IP. */
+    static final int IP_MULTIPLIER = 10;
 
     private final int maxPerAccount;
     private final Duration window;
@@ -38,12 +38,23 @@ public class LoginAttemptService {
      */
     public boolean tryAcquire(String accountKey, String ip) {
         Instant now = clock.instant();
-        if (isOver(accountKey, maxPerAccount, now) || isOver(ipKey(ip), maxPerAccount * IP_MULTIPLIER, now)) {
+        if (isOver(ipKey(ip), maxPerAccount * IP_MULTIPLIER, now)) {
             return false;
         }
-        increment(accountKey, now);
+        // Check and count in one atomic step on the map entry, so parallel requests can't both slip in.
+        boolean[] granted = {false};
+        counters.compute(accountKey, (k, c) -> {
+            if (c == null || expired(c, now)) {
+                c = new Counter(now);
+            }
+            if (c.count < maxPerAccount) {
+                c.count++;
+                granted[0] = true;
+            }
+            return c;
+        });
         prune(now);
-        return true;
+        return granted[0];
     }
 
     /** A wrong password: counts against the IP too, so spraying many accounts from one address is capped. */
@@ -54,6 +65,11 @@ public class LoginAttemptService {
     /** Successful login clears the account's counter. The IP's failures stay. */
     public void recordSuccess(String accountKey) {
         counters.remove(accountKey);
+    }
+
+    /** Clears all counters. Used by tests so throttling state doesn't leak between them. */
+    public void clear() {
+        counters.clear();
     }
 
     private static String ipKey(String ip) {

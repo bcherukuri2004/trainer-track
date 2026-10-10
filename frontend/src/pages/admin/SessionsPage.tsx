@@ -23,12 +23,13 @@ function SessionDetail({ s }: { s: Session }) {
       <dt>Started</dt><dd>{formatDateTime(s.startedAt)}</dd>
       <dt>Ended</dt><dd>{formatDateTime(s.endedAt)}</dd>
       <dt>Duration</dt><dd>{formatDuration(s.durationSeconds)}</dd>
-      <dt>Start position</dt><dd>{map(s.startLatitude, s.startLongitude)} · {formatMeters(s.startDistanceM)} from branch
+      <dt>Start position</dt><dd>{s.locationErased ? 'Erased (retention policy)' : map(s.startLatitude, s.startLongitude)} · {formatMeters(s.startDistanceM)} from branch
         {s.startAccuracyM !== null && ` · ±${Math.round(s.startAccuracyM)} m`}</dd>
       <dt>End position</dt><dd>{map(s.endLatitude, s.endLongitude)}
         {s.endDistanceM !== null && ` · ${formatMeters(s.endDistanceM)} from branch`}
         {s.endWithinRadius === false && ' · outside radius'}</dd>
-      <dt>Ended by</dt><dd>{s.endReason === 'ADMIN_CLOSED' ? 'Administrator' : s.endReason === 'TRAINER_ENDED' ? 'Trainer' : '—'}</dd>
+      <dt>Ended by</dt><dd>{s.endReason === 'ADMIN_CLOSED' ? 'Administrator' : s.endReason === 'TRAINER_ENDED' ? 'Trainer'
+        : s.endReason === 'AUTO_CLOSED' ? 'Automatically (time limit reached)' : '—'}</dd>
       {s.flagged && <><dt>Flag</dt><dd className="text-warn">{s.flagReason}</dd></>}
     </dl>
   );

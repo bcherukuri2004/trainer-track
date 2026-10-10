@@ -8,7 +8,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface TrainingSessionRepository
         extends JpaRepository<TrainingSession, Long>, JpaSpecificationExecutor<TrainingSession> {
@@ -34,6 +36,17 @@ public interface TrainingSessionRepository
 
     @Query("select s.trainer.id from TrainingSession s where s.id = :id")
     Optional<Long> findTrainerIdById(Long id);
+
+    @Query("select s.id from TrainingSession s where s.status = com.airexon.trainertrack.session.SessionStatus.ACTIVE "
+            + "and s.startedAt < :cutoff")
+    List<Long> findActiveIdsStartedBefore(Instant cutoff);
+
+    @Transactional
+    @Modifying
+    @Query("update TrainingSession s set s.startLatitude = 0, s.startLongitude = 0, s.endLatitude = null, "
+            + "s.endLongitude = null, s.locationErased = true where s.startedAt < :cutoff and s.locationErased = false "
+            + "and s.status = com.airexon.trainertrack.session.SessionStatus.COMPLETED")
+    int eraseLocationsBefore(Instant cutoff);
 
     long countByStatus(SessionStatus status);
 
