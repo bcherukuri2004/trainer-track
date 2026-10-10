@@ -1,6 +1,6 @@
 import { api } from './client';
 import type {
-  AdminDashboard, AuthEvent, Branch, EndSessionResponse, GpsResult, LoginResponse, Me, Page, QrResult,
+  AdminDashboard, AuthEvent, ImportResult, Branch, EndSessionResponse, GpsResult, LoginResponse, Me, Page, QrResult,
   ReportSlug, ReportTable, Session, Trainer, TrainerBranch, TrainerDashboard, TrainerDetail, VerificationAttempt,
 } from './types';
 
@@ -58,6 +58,8 @@ export const adminApi = {
   closeSession: (id: number, reason: string) => api<Session>('POST', `/admin/sessions/${id}/close`, { reason }),
   verifications: (f: Filters) => api<Page<VerificationAttempt>>('GET', '/admin/verifications', undefined, f),
   authEvents: (f: Filters) => api<Page<AuthEvent>>('GET', '/admin/auth-events', undefined, f),
+  importCsv: (kind: 'trainers' | 'branches', csv: string, dryRun: boolean) =>
+    api<ImportResult>('POST', `/admin/import/${kind}`, { csv, dryRun }),
   report: (type: ReportSlug, from: string, to: string) =>
     api<ReportTable>('GET', `/admin/reports/${type}`, undefined, { from, to }),
 };
