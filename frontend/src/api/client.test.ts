@@ -28,7 +28,7 @@ describe('api', () => {
 
   it('turns server errors into ApiError with code and field errors', async () => {
     vi.stubGlobal('fetch', respond(400, { code: 'VALIDATION_FAILED', message: 'Bad', fieldErrors: { email: 'x' } }));
-    const err = await api('POST', '/x', {}).catch((e) => e);
+    const err = await api<never>('POST', '/x', {}).catch((e: unknown) => e as ApiError);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe('VALIDATION_FAILED');
     expect(err.fieldErrors.email).toBe('x');
@@ -36,14 +36,14 @@ describe('api', () => {
 
   it('copes with a non-JSON error body', async () => {
     vi.stubGlobal('fetch', respond(502, '<html>Bad gateway</html>', true));
-    const err = await api('GET', '/x').catch((e) => e);
+    const err = await api<never>('GET', '/x').catch((e: unknown) => e as ApiError);
     expect(err.status).toBe(502);
     expect(err.message).toMatch(/server had a problem/i);
   });
 
   it('reports network failures plainly', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    const err = await api('GET', '/x').catch((e) => e);
+    const err = await api<never>('GET', '/x').catch((e: unknown) => e as ApiError);
     expect(err.code).toBe('NETWORK');
   });
 
@@ -52,7 +52,7 @@ describe('api', () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     vi.stubGlobal('fetch', respond(401, { code: 'UNAUTHORIZED', message: 'Authentication required' }));
-    await api('GET', '/auth/me').catch(() => {});
+    await api<never>('GET', '/auth/me').catch(() => {});
     expect(tokenStore.get()).toBeNull();
     expect(handler).toHaveBeenCalledOnce();
   });
@@ -61,7 +61,7 @@ describe('api', () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     vi.stubGlobal('fetch', respond(401, { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' }));
-    await api('POST', '/auth/login', {}).catch(() => {});
+    await api<never>('POST', '/auth/login', {}).catch(() => {});
     expect(handler).not.toHaveBeenCalled();
   });
 
