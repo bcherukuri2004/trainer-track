@@ -85,6 +85,10 @@ public class TrainingSession {
     @Column(nullable = false)
     private boolean flagged;
 
+    /** True once retention has wiped the raw coordinates (distances and results are kept). */
+    @Column(name = "location_erased", nullable = false)
+    private boolean locationErased;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -147,4 +151,5 @@ public class TrainingSession {
     public EndReason getEndReason() { return endReason; }
     public boolean isFlagged() { return flagged; }
     public String getFlagReason() { return flagReason; }
+    public boolean isLocationErased() { return locationErased; }
 }

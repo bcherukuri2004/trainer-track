@@ -9,6 +9,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface VerificationAttemptRepository
         extends JpaRepository<VerificationAttempt, Long>, JpaSpecificationExecutor<VerificationAttempt> {
@@ -25,6 +28,12 @@ public interface VerificationAttemptRepository
     List<VerificationAttempt> findTop10ByOrderByCreatedAtDesc();
 
     long countBySuccessFalseAndCreatedAtGreaterThanEqual(Instant from);
+
+    @Transactional
+    @Modifying
+    @Query("update VerificationAttempt v set v.latitude = null, v.longitude = null where v.createdAt < :cutoff "
+            + "and v.latitude is not null")
+    int eraseLocationsBefore(Instant cutoff);
 
     long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
 

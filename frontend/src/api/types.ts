@@ -23,13 +23,14 @@ export interface TrainerBranch {
 }
 
 export type SessionStatus = 'ACTIVE' | 'COMPLETED';
-export type EndReason = 'TRAINER_ENDED' | 'ADMIN_CLOSED';
+export type EndReason = 'TRAINER_ENDED' | 'ADMIN_CLOSED' | 'AUTO_CLOSED';
 export interface Session {
   id: number; trainerId: number; trainerName: string; branchId: number; branchCode: string; branchName: string;
   status: SessionStatus; topic: string | null; startedAt: string; endedAt: string | null; durationSeconds: number | null;
   startLatitude: number; startLongitude: number; startAccuracyM: number | null; startDistanceM: number;
   endLatitude: number | null; endLongitude: number | null; endAccuracyM: number | null; endDistanceM: number | null;
   endWithinRadius: boolean | null; endReason: EndReason | null; flagged: boolean; flagReason: string | null;
+  locationErased: boolean;
 }
 
 export type VerificationFailure =

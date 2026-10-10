@@ -45,6 +45,10 @@ app:
     lockout-duration: 15m
   gps:
     max-accuracy-meters: 200
+  sessions:
+    max-duration: ${SESSION_MAX_HOURS:12}h
+  retention:
+    location-days: ${LOCATION_RETENTION_DAYS:0}
   bootstrap-admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

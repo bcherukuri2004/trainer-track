@@ -42,7 +42,7 @@ public final class SessionDtos {
             String branchName, SessionStatus status, String topic, Instant startedAt, Instant endedAt,
             Long durationSeconds, double startLatitude, double startLongitude, Double startAccuracyM,
             double startDistanceM, Double endLatitude, Double endLongitude, Double endAccuracyM, Double endDistanceM,
-            Boolean endWithinRadius, EndReason endReason, boolean flagged, String flagReason) {
+            Boolean endWithinRadius, EndReason endReason, boolean flagged, String flagReason, boolean locationErased) {
     }
 
     public record EndSessionResponse(SessionResponse session, GpsResult finalCheck) {

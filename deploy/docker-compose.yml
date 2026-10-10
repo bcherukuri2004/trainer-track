@@ -34,6 +34,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ADMIN_NAME: ${ADMIN_NAME:-Administrator}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-12}
+      LOCATION_RETENTION_DAYS: ${LOCATION_RETENTION_DAYS:-0}
 
   frontend:
     build: ../frontend
