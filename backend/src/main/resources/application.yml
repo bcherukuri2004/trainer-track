@@ -19,7 +19,14 @@ spring:
       enabled: false
 
 server:
-  forward-headers-strategy: framework
+  # Tomcat's RemoteIpValve: X-Forwarded-For/-Proto are believed only when the request comes from a
+  # private-network proxy (nginx in Docker). The RFC 7239 "Forwarded" header is ignored, so clients
+  # can't fake their IP to dodge the login throttle or pollute the audit trail.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto
   error:
     include-message: never
     include-stacktrace: never

@@ -8,9 +8,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.LockModeType;
 
 public interface TrainingSessionRepository
         extends JpaRepository<TrainingSession, Long>, JpaSpecificationExecutor<TrainingSession> {
@@ -20,6 +23,11 @@ public interface TrainingSessionRepository
 
     @EntityGraph(attributePaths = {"trainer", "branch"})
     Optional<TrainingSession> findWithDetailsById(Long id);
+
+    /** Locking (current, not snapshot) read of a session, taken after the trainer lock. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from TrainingSession s join fetch s.trainer join fetch s.branch where s.id = :id")
+    Optional<TrainingSession> findWithDetailsByIdForUpdate(Long id);
 
     @EntityGraph(attributePaths = {"trainer", "branch"})
     List<TrainingSession> findByStatusOrderByStartedAtDesc(SessionStatus status);
