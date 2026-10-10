@@ -13,11 +13,16 @@ cd "$(dirname "$0")"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DB_NAME="${DB_NAME:-trainertrack}"
-if [[ -z "${MYSQLDUMP_CMD:-}" ]]; then
-  # shellcheck disable=SC1091
-  [[ -f .env ]] && set -a && . ./.env && set +a
-  MYSQLDUMP_CMD="docker compose exec -T db mysqldump -uroot -p${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD missing in .env}"
-fi
+# The password never goes on a command line (visible in `ps`): mysqldump reads MYSQL_PWD from the
+# db container's own MYSQL_ROOT_PASSWORD. MYSQLDUMP_CMD overrides this (used by the restore test).
+run_dump() {
+  if [[ -n "${MYSQLDUMP_CMD:-}" ]]; then
+    # shellcheck disable=SC2086
+    $MYSQLDUMP_CMD "$@"
+  else
+    docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot "$@"' sh "$@"
+  fi
+}
 
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
@@ -28,8 +33,7 @@ out="$BACKUP_DIR/trainertrack-$stamp.sql.gz"
 trap 'rm -f "$tmp"; echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) BACKUP FAILED" >&2' ERR
 
 # --single-transaction: consistent snapshot without locking the app.
-# shellcheck disable=SC2086
-$MYSQLDUMP_CMD --single-transaction --quick --routines --triggers --no-tablespaces \
+run_dump --single-transaction --quick --routines --triggers --no-tablespaces \
   --set-gtid-purged=OFF --default-character-set=utf8mb4 "$DB_NAME" | gzip -9 > "$tmp"
 
 # Refuse to keep an obviously broken dump (a failed dump can still produce a small file).

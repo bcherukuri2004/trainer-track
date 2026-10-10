@@ -14,17 +14,20 @@ DB_NAME="${DB_NAME:-trainertrack}"
 gzip -t "$file" || { echo "Backup file is corrupt: $file" >&2; exit 1; }
 gzip -dc "$file" | tail -n 1 | grep -q "Dump completed" || { echo "Backup is incomplete: $file" >&2; exit 1; }
 
-if [[ -z "${MYSQL_CMD:-}" ]]; then
-  # shellcheck disable=SC1091
-  [[ -f .env ]] && set -a && . ./.env && set +a
-  MYSQL_CMD="docker compose exec -T db mysql -uroot -p${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD missing in .env}"
-fi
+# Password comes from the db container's MYSQL_ROOT_PASSWORD via MYSQL_PWD, never the command line.
+run_mysql() {
+  if [[ -n "${MYSQL_CMD:-}" ]]; then
+    # shellcheck disable=SC2086
+    $MYSQL_CMD "$@"
+  else
+    docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$@"' sh "$@"
+  fi
+}
 
 if [[ "${CONFIRM:-}" != "yes" ]]; then
   read -r -p "This replaces ALL data in '$DB_NAME' with $file. Type RESTORE to continue: " answer
   [[ "$answer" == "RESTORE" ]] || { echo "Cancelled."; exit 1; }
 fi
 
-# shellcheck disable=SC2086
-{ echo "SET FOREIGN_KEY_CHECKS=0;"; gzip -dc "$file"; echo "SET FOREIGN_KEY_CHECKS=1;"; } | $MYSQL_CMD "$DB_NAME"
+{ echo "SET FOREIGN_KEY_CHECKS=0;"; gzip -dc "$file"; echo "SET FOREIGN_KEY_CHECKS=1;"; } | run_mysql "$DB_NAME"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) restored $DB_NAME from $file"
