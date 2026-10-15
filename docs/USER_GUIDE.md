@@ -43,6 +43,12 @@ Your **History** tab lists all your past clock records.
 
 ---
 
+### Your plan
+If your administrator has scheduled you, the Today screen shows **Your plan**: which branch to go to, the
+time and topic, any note (for example a room number), and a **Directions** link. Below it are your next two
+weeks. Clocking in at the planned branch ticks it off. If plans change on the day you can still clock in
+elsewhere; your administrator will just see it marked for review.
+
 ## For administrators
 
 ### Daily view
@@ -50,6 +56,9 @@ Your **History** tab lists all your past clock records.
 latest sessions and checks. Red or amber numbers deserve a look.
 
 ### Setting up
+- **Schedule → Schedule a trainer.** Pick the trainer, branch and date, and optionally a time, topic and a
+  note they'll see (room, contact person). Statuses: *Upcoming*, *Today*, *Done* (they clocked in there) and
+  *Missed*. Edit or cancel anything not yet done; every change appears in Change history.
 - **Branches → Add branch.** Enter each work location's exact coordinates (open Google Maps,
   right-click the building, copy the two numbers) and an allowed radius. Trainers are matched
   automatically to the nearest active location from their clock-event GPS; they do not choose one.

@@ -12,6 +12,7 @@ import { BranchesPage } from './pages/admin/BranchesPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { LoginsPage } from './pages/admin/LoginsPage';
 import { ReportsPage } from './pages/admin/ReportsPage';
+import { SchedulePage } from './pages/admin/SchedulePage';
 import { SessionsPage } from './pages/admin/SessionsPage';
 import { TrainersPage } from './pages/admin/TrainersPage';
 import { VerificationsPage } from './pages/admin/VerificationsPage';
@@ -62,6 +63,7 @@ export function App() {
       <Route path="admin" element={<RequireRole role="ADMIN"><AdminShell /></RequireRole>}>
         <Route index element={<DashboardPage />} />
         <Route path="sessions" element={<SessionsPage />} />
+        <Route path="schedule" element={<SchedulePage />} />
         <Route path="trainers" element={<TrainersPage />} />
         <Route path="branches" element={<BranchesPage />} />
         <Route path="verifications" element={<VerificationsPage />} />

@@ -4,6 +4,7 @@ import { ErrorBox, PageLoading } from '../../components/ui';
 import { formatDuration, formatHours, formatTime, formatDate } from '../../lib/format';
 import { ActivePass } from './ActivePass';
 import { StartFlow } from './StartFlow';
+import { PlanCard } from './PlanCard';
 import { SessionStatusPill } from '../../components/ui';
 
 export function TrainerHome() {
@@ -14,6 +15,8 @@ export function TrainerHome() {
   return (
     <div className="stack">
       {d.activeSession ? <ActivePass session={d.activeSession} /> : <StartFlow />}
+
+      <PlanCard />
 
       <section aria-label="Your numbers" className="t-stats">
         <div><strong>{d.sessionsToday}</strong><span>clock-ins today</span></div>

@@ -1,6 +1,6 @@
 import { api } from './client';
 import type {
-  AdminDashboard, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, LoginResponse, Me, Page,
+  AdminDashboard, Assignment, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, LoginResponse, Me, Page,
   ReportSlug, ReportTable, ReviewStatus, Session, Trainer, TrainerDashboard, TrainerDetail, VerificationAttempt,
 } from './types';
 
@@ -16,6 +16,7 @@ export const authApi = {
 };
 
 export const trainerApi = {
+  assignments: () => api<Assignment[]>('GET', '/trainer/assignments'),
   dashboard: () => api<TrainerDashboard>('GET', '/trainer/dashboard'),
   start: (c: Coords) => api<Session>('POST', '/trainer/sessions/start', c),
   end: (sessionId: number, c: Coords | null) =>
@@ -28,7 +29,15 @@ export interface BranchInput {
   code: string; name: string; address: string; latitude: number | null; longitude: number | null; radiusMeters: number | null;
 }
 
+export interface AssignmentInput {
+  trainerId: number | null; branchId: number | null; date: string; startTime: string | null; topic: string; notes: string;
+}
+
 export const adminApi = {
+  assignments: (f: Filters) => api<Page<Assignment>>('GET', '/admin/assignments', undefined, f),
+  createAssignment: (a: AssignmentInput) => api<Assignment>('POST', '/admin/assignments', a),
+  updateAssignment: (id: number, a: AssignmentInput) => api<Assignment>('PUT', `/admin/assignments/${id}`, a),
+  cancelAssignment: (id: number) => api<void>('DELETE', `/admin/assignments/${id}`),
   dashboard: () => api<AdminDashboard>('GET', '/admin/dashboard'),
   trainers: (f: Filters) => api<Page<Trainer>>('GET', '/admin/trainers', undefined, f),
   trainerOptions: () => api<Trainer[]>('GET', '/admin/trainers/options'),

@@ -3,7 +3,7 @@ import { ADMIN, signIn } from './helpers';
 import { expectAccessible } from './a11y';
 
 const PAGES = [
-  ['/admin', 'Dashboard'], ['/admin/sessions', 'Sessions'], ['/admin/trainers', 'Trainers'],
+  ['/admin', 'Dashboard'], ['/admin/sessions', 'Sessions'], ['/admin/schedule', 'Schedule'], ['/admin/trainers', 'Trainers'],
   ['/admin/branches', 'Branches'], ['/admin/verifications', 'Verification log'], ['/admin/logins', 'Sign-in activity'],
   ['/admin/history', 'Change history'], ['/admin/reports', 'Reports'], ['/admin/admins', 'Administrators'],
   ['/admin/account', 'Account'],
