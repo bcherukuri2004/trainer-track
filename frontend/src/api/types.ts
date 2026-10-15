@@ -81,3 +81,10 @@ export interface AuditEntry {
   id: number; createdAt: string; actorId: number | null; actorName: string | null; action: string;
   targetType: string; targetId: number | null; targetLabel: string | null; details: string | null;
 }
+
+export type AssignmentStatus = 'UPCOMING' | 'TODAY' | 'DONE' | 'MISSED';
+export interface Assignment {
+  id: number; trainerId: number; trainerName: string; branchId: number; branchCode: string; branchName: string;
+  branchAddress: string | null; branchLatitude: number; branchLongitude: number; date: string;
+  startTime: string | null; topic: string | null; notes: string | null; status: AssignmentStatus; sessionId: number | null;
+}

@@ -16,13 +16,14 @@ export const ACTION_TEXT: Record<string, string> = {
   ADMIN_PASSWORD_RESET: 'Reset administrator password',
   BRANCH_CREATED: 'Added branch', BRANCH_UPDATED: 'Edited branch', BRANCH_CLOSED: 'Closed branch',
   BRANCH_REOPENED: 'Reopened branch', BRANCH_QR_REISSUED: 'Issued new branch QR code',
-  SESSION_CLOSED_BY_ADMIN: 'Closed a session', SESSION_AUTO_CLOSED: 'Auto-closed a session',
+  SESSION_CLOSED_BY_ADMIN: 'Closed a session',
+  ASSIGNMENT_CREATED: 'Scheduled a trainer', ASSIGNMENT_UPDATED: 'Changed an assignment', ASSIGNMENT_CANCELLED: 'Cancelled an assignment', SESSION_AUTO_CLOSED: 'Auto-closed a session',
   TRAINERS_IMPORTED: 'Imported trainers', BRANCHES_IMPORTED: 'Imported branches',
   LOCATIONS_ERASED: 'Erased old locations',
 };
 
 const AREAS = [['', 'Everything'], ['TRAINER', 'Trainers'], ['ADMIN', 'Administrators'], ['BRANCH', 'Branches'],
-  ['SESSION', 'Sessions'], ['IMPORT', 'Imports'], ['SYSTEM', 'System']] as const;
+  ['SESSION', 'Sessions'], ['ASSIGNMENT', 'Schedule'], ['IMPORT', 'Imports'], ['SYSTEM', 'System']] as const;
 
 export function HistoryLogPage() {
   const f = useUrlFilters(KEYS);

@@ -6,6 +6,7 @@ import { OfflineBanner } from '../../components/ui';
 const NAV = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/sessions', label: 'Sessions' },
+  { to: '/admin/schedule', label: 'Schedule' },
   { to: '/admin/trainers', label: 'Trainers' },
   { to: '/admin/branches', label: 'Branches' },
   { to: '/admin/verifications', label: 'Verification log' },

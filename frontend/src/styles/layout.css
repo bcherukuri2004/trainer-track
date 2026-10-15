@@ -155,3 +155,15 @@ tr.row-bad td { background: var(--bad-soft); }
 .a-main > * { max-width: 100%; }
 
 .report-option.selected .muted { color: var(--text); }
+
+/* Trainer plan */
+.plan { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.plan-today { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.plan-today li { border-left: 4px solid var(--ink); padding: 4px 0 4px 12px; display: flex; flex-direction: column; gap: 2px; }
+.plan-today li.is-done { border-left-color: var(--ok); }
+.plan-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.plan-note { background: var(--surface-sunk); border-radius: var(--r-sm); padding: 4px 8px; }
+.plan-later { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.plan-later li { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.plan-later li:last-child { border-bottom: 0; }
+.plan-day { min-width: 92px; color: var(--text-muted); font-weight: 600; }

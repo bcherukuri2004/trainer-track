@@ -64,6 +64,12 @@ distances and results (off by default: a decision for the client's privacy polic
 **Phone-friendly.** Installable to the home screen, offline banner, automatic retry of start/end on
 dropped connections, and a clear message (returning to the same page) when a sign-in expires.
 
+**Schedule.** Admins plan where each trainer should be: trainer + branch + date, with an optional time,
+topic and note. Trainers see today's plan (with a Directions link) and the next two weeks on their phone.
+Clocking in at the scheduled branch marks the assignment *Done*; clocking in somewhere else is allowed but
+flagged ("not the scheduled branch"). Trainers with nothing scheduled are never flagged. When two branches are
+both in range, the scheduled one wins.
+
 **Reports and export.** Daily summary, sessions, trainer activity, branch activity, verifications,
 for any range up to 366 days. Preview on screen, download as Excel or CSV. Exports are protected
 against spreadsheet formula injection.
@@ -183,6 +189,7 @@ All endpoints are under `/api`, JSON in/out, `Authorization: Bearer <token>`. Er
 | Admin: people & places | `GET/POST /admin/trainers`, `GET/PUT /admin/trainers/{id}`, `PATCH /admin/trainers/{id}/status`, `POST /admin/trainers/{id}/reset-password`, `GET/POST /admin/branches`, `GET/PUT /admin/branches/{id}`, `PATCH /admin/branches/{id}/status`; branch QR regeneration is retained for legacy admin use |
 | Admin: monitoring | `GET /admin/dashboard`, `GET /admin/sessions`, `GET /admin/sessions/active`, `GET /admin/sessions/{id}`, `POST /admin/sessions/{id}/review`, `GET /admin/verifications`, `GET /admin/auth-events` |
 | Admin: accounts, history, import | `GET/POST /admin/admins`, `PUT /admin/admins/{id}`, `PATCH /admin/admins/{id}/status`, `POST /admin/admins/{id}/reset-password`, `GET /admin/audit`, `POST /admin/import/{trainers\|branches}` (`{csv, dryRun}`) |
+| Admin: schedule | `GET/POST /admin/assignments`, `PUT/DELETE /admin/assignments/{id}`; trainer: `GET /trainer/assignments` (today + 14 days) |
 | Admin: reports | `GET /admin/reports/{daily-summary\|sessions\|trainer-activity\|branch-activity\|verifications}?from=YYYY-MM-DD&to=YYYY-MM-DD&format=json\|csv\|xlsx` |
 
 List endpoints take `page` (0-based) and `size` (max 100) plus the filters shown in the UI.

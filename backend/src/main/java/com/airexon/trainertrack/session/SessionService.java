@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.airexon.trainertrack.assignment.AssignmentService;
 import com.airexon.trainertrack.audit.AuditAction;
 import com.airexon.trainertrack.audit.AuditService;
 import com.airexon.trainertrack.branch.Branch;
@@ -46,11 +47,13 @@ public class SessionService {
     private final BranchRepository branches;
     private final VerificationService verification;
     private final AuditService audit;
+    private final AssignmentService assignments;
     private final Clock clock;
     private final ZoneId zone;
 
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
-            VerificationService verification, Clock clock, AppProperties props, AuditService audit) {
+            VerificationService verification, Clock clock, AppProperties props, AuditService audit, AssignmentService assignments) {
+        this.assignments = assignments;
         this.audit = audit;
         this.sessions = sessions;
         this.users = users;
@@ -77,10 +80,17 @@ public class SessionService {
         if (candidates.isEmpty()) {
             throw ApiException.conflict("NO_ACTIVE_LOCATIONS", "No active locations are configured. Ask an administrator");
         }
+        // Prefer a branch the trainer is scheduled at today when they are inside its area, so two branches close
+        // together can't steal an on-plan clock-in; otherwise the nearest configured branch.
+        List<Long> scheduled = assignments.scheduledBranchIdsToday(trainerId);
         Branch branch = candidates.stream()
-                .min(java.util.Comparator.comparingDouble(b -> Geo.distanceMeters(req.latitude(), req.longitude(),
-                        b.getLatitude(), b.getLongitude())))
-                .orElseThrow();
+                .filter(b -> scheduled.contains(b.getId()) && Geo.distanceMeters(req.latitude(), req.longitude(),
+                        b.getLatitude(), b.getLongitude()) <= b.getRadiusMeters())
+                .findFirst()
+                .orElseGet(() -> candidates.stream()
+                        .min(java.util.Comparator.comparingDouble(b -> Geo.distanceMeters(req.latitude(),
+                                req.longitude(), b.getLatitude(), b.getLongitude())))
+                        .orElseThrow());
 
         GpsResult gps = verification.checkGps(branch, req.latitude(), req.longitude(), req.accuracy());
         VerificationAttempt gpsAttempt = verification.recordGps(trainer, branch, VerificationType.GPS,
@@ -91,6 +101,10 @@ public class SessionService {
         gpsAttempt.attachTo(s);
         if (!gps.success()) {
             s.flag("Clock-in location needs review: " + gps.failureReason());
+        }
+        List<String> scheduledElsewhere = assignments.fulfil(trainer, branch, s);
+        if (!scheduledElsewhere.isEmpty()) {
+            s.flag("Not the scheduled branch (scheduled today: " + String.join(", ", scheduledElsewhere) + ")");
         }
         return SessionMapper.toResponse(s);
     }
