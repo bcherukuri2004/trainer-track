@@ -125,15 +125,13 @@ class AdminManagementApiTest extends ApiTestBase {
     }
 
     @Test
-    void trainersDoNotSeeQrSecretsOrInactiveBranches() throws Exception {
+    void trainersCannotBrowseOrChooseConfiguredLocations() throws Exception {
         String admin = adminToken();
         String b = createBranch(admin, 11, 11);
         perform(patch("/api/admin/branches/" + id(b) + "/status"), admin, "{\"active\":false}");
         Object[] t = createTrainer(admin);
         String trainer = login((String) t[1], TRAINER_PASSWORD);
-        String body = getAs("/api/trainer/branches", trainer).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
-        org.assertj.core.api.Assertions.assertThat(body).doesNotContain("qr").doesNotContain(str(b, "$.code"));
+        getAs("/api/trainer/branches", trainer).andExpect(status().isNotFound());
     }
 
     @Test

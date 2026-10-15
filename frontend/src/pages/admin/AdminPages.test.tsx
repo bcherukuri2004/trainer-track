@@ -52,24 +52,44 @@ describe('admin pages', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ active: false });
   });
 
-  it('sessions: filters live in the URL and admins can close a running session', async () => {
+  it('sessions: filters live in the URL and admins can inspect a running clock record', async () => {
     const calls = fakeApi({
       'GET /admin/sessions': [200, page([SESSION])],
       'GET /admin/trainers/options': [200, [TRAINER]],
       'GET /admin/branches/options': [200, []],
-      'POST /admin/sessions/9/close': [200, { ...SESSION, status: 'COMPLETED' }],
     });
     renderApp(<Routes><Route path="/admin/sessions" element={<SessionsPage />} /></Routes>, '/admin/sessions?status=ACTIVE');
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes('status=ACTIVE'))).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(within(screen.getByRole('dialog')).getByText(/23 m from branch/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close dialog' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Forgot');
-    await userEvent.click(screen.getByRole('button', { name: 'Close session' }));
-    expect(await screen.findByText('Session closed')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ reason: 'Forgot' });
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('sessions: admins can flag a completed clock record without editing its data', async () => {
+    const calls = fakeApi({
+      'GET /admin/sessions': [200, page([{ ...SESSION, status: 'COMPLETED', endedAt: '2026-01-01T10:00:00Z', durationSeconds: 3600 }])],
+      'GET /admin/trainers/options': [200, [TRAINER]],
+      'GET /admin/branches/options': [200, []],
+      'POST /admin/sessions/9/review': (_body) => [200, {
+        ...SESSION, status: 'COMPLETED', endedAt: '2026-01-01T10:00:00Z', durationSeconds: 3600,
+        flagged: true, reviewStatus: 'FLAGGED', reviewNote: 'Confirm the location',
+      }],
+    });
+    renderApp(<Routes><Route path="/admin/sessions" element={<SessionsPage />} /></Routes>, '/admin/sessions');
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Follow-up reason (required to flag)'), 'Confirm the location');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Flag for follow-up' }));
+    expect(await screen.findByText('Clock record flagged for follow-up')).toBeInTheDocument();
+    expect(within(dialog).getByRole('region', { name: 'Administrator review' }))
+      .toHaveTextContent('Confirm the location');
+    expect(calls.find((c) => c.url.includes('/review'))?.body).toEqual({
+      status: 'FLAGGED', reason: 'Confirm the location',
+    });
+    expect(within(dialog).getByText(/Original clock times and GPS readings are read-only/)).toBeInTheDocument();
   });
 
   it('administrators: hides self-deactivation and surfaces the last-admin rule', async () => {

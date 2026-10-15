@@ -28,7 +28,7 @@ class ReportApiTest extends ApiTestBase {
         Object[] t = createTrainer(admin);
         String trainer = login((String) t[1], TRAINER_PASSWORD);
         String b = createBranch(admin, 20, 70);
-        String s = perform(post("/api/trainer/sessions/start"), trainer, startJson(id(b), 20, 70, 5, str(b, "$.qrPayload")))
+        String s = perform(post("/api/trainer/sessions/start"), trainer, startJson(20, 70, 5))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         perform(post("/api/trainer/sessions/" + id(s) + "/end"), trainer, "{\"latitude\":20,\"longitude\":70,\"accuracy\":5}")
                 .andExpect(status().isOk());

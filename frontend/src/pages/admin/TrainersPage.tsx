@@ -175,7 +175,7 @@ export function TrainersPage() {
         <Modal title={dialog.trainer.active ? 'Deactivate trainer?' : 'Reactivate trainer?'} onClose={close}>
           <div className="stack">
             <p>{dialog.trainer.active
-              ? `${dialog.trainer.fullName} will be signed out and won’t be able to sign in. Any session they have running will be closed and flagged.`
+              ? `${dialog.trainer.fullName} will be signed out and won’t be able to sign in. Any active clock record will be left unchanged and closed automatically at the configured limit if needed.`
               : `${dialog.trainer.fullName} will be able to sign in again.`}</p>
             <ErrorBox error={toggle.error} />
             <div className="row">

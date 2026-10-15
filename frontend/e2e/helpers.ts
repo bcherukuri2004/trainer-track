@@ -2,7 +2,13 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8080/api';
 export const ADMIN = { email: process.env.E2E_ADMIN_EMAIL ?? 'admin@trainertrack.local', password: process.env.E2E_ADMIN_PASSWORD ?? 'Admin@12345' };
-export const BRANCH_POINT = { latitude: 12.9716, longitude: 77.5946 };
+/**
+ * Every seeded branch gets its own spot (somewhere in a 1°x1° test area), because the trainer app matches the
+ * NEAREST branch: branches sharing one point would make "nearest" ambiguous across test runs.
+ */
+export function uniquePoint() {
+  return { latitude: 12 + Math.random(), longitude: 77 + Math.random() };
+}
 
 export async function adminToken(request: APIRequestContext): Promise<string> {
   const res = await request.post(`${API}/auth/login`, { data: ADMIN });
@@ -19,12 +25,13 @@ export async function seed(request: APIRequestContext) {
   const password = 'E2ePass123';
   const t = await request.post(`${API}/admin/trainers`, { headers, data: { fullName: `E2E Trainer ${n}`, email, password } });
   expect(t.status()).toBe(201);
+  const point = uniquePoint();
   const b = await request.post(`${API}/admin/branches`, {
-    headers, data: { code: `E2E-${n}`.toUpperCase(), name: `E2E Branch ${n}`, address: 'Test lab', ...BRANCH_POINT, radiusMeters: 100 },
+    headers, data: { code: `E2E-${n}`.toUpperCase(), name: `E2E Branch ${n}`, address: 'Test lab', ...point, radiusMeters: 100 },
   });
   expect(b.status()).toBe(201);
   const branch = await b.json();
-  return { email, password, branch, trainerName: `E2E Trainer ${n}`, headers };
+  return { email, password, branch, point, trainerName: `E2E Trainer ${n}`, headers };
 }
 
 export async function signIn(page: Page, email: string, password: string) {

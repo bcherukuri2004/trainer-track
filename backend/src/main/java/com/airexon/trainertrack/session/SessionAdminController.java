@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.airexon.trainertrack.common.PageResponse;
-import com.airexon.trainertrack.session.dto.SessionDtos.CloseSessionRequest;
+import com.airexon.trainertrack.session.dto.SessionDtos.ReviewSessionRequest;
 import com.airexon.trainertrack.session.dto.SessionDtos.SessionResponse;
 
 import jakarta.validation.Valid;
@@ -49,8 +49,8 @@ public class SessionAdminController {
         return sessions.get(id);
     }
 
-    @PostMapping("/{id}/close")
-    public SessionResponse close(@PathVariable Long id, @Valid @RequestBody(required = false) CloseSessionRequest body) {
-        return sessions.adminClose(id, body == null ? null : body.reason());
+    @PostMapping("/{id}/review")
+    public SessionResponse review(@PathVariable Long id, @Valid @RequestBody ReviewSessionRequest body) {
+        return sessions.review(id, body.status(), body.reason());
     }
 }

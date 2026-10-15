@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
+import com.airexon.trainertrack.branch.BranchRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,9 +34,15 @@ abstract class ApiTestBase {
     @Autowired
     com.airexon.trainertrack.auth.LoginAttemptService loginAttempts;
 
+    @Autowired
+    BranchRepository branches;
+
     @org.junit.jupiter.api.BeforeEach
     void resetLoginThrottle() {
         loginAttempts.clear();
+        var existing = branches.findAll();
+        existing.forEach(branch -> branch.setActive(false));
+        branches.saveAll(existing);
     }
 
     static int next() {
@@ -93,8 +100,7 @@ abstract class ApiTestBase {
         return JsonPath.read(json, path);
     }
 
-    static String startJson(long branchId, double lat, double lng, double acc, String qr) {
-        return "{\"branchId\":" + branchId + ",\"latitude\":" + lat + ",\"longitude\":" + lng + ",\"accuracy\":" + acc
-                + ",\"qrPayload\":\"" + qr + "\",\"topic\":\"Java basics\"}";
+    static String startJson(double lat, double lng, double accuracy) {
+        return "{\"latitude\":" + lat + ",\"longitude\":" + lng + ",\"accuracy\":" + accuracy + "}";
     }
 }

@@ -99,19 +99,21 @@ class AuditApiTest extends ApiTestBase {
     }
 
     @Test
-    void sessionClosuresRecordWhoDidIt() throws Exception {
+    void sessionReviewAndAutomaticClosureAreAudited() throws Exception {
         Object[] t = createTrainer(admin);
         String trainer = login((String) t[1], TRAINER_PASSWORD);
         String b = createBranch(admin, 40, 40);
-        String s1 = perform(post("/api/trainer/sessions/start"), trainer, startJson(id(b), 40, 40, 5, str(b, "$.qrPayload")))
+        String s1 = perform(post("/api/trainer/sessions/start"), trainer, startJson(40, 40, 5))
                 .andReturn().getResponse().getContentAsString();
-        perform(post("/api/admin/sessions/" + id(s1) + "/close"), admin, "{\"reason\":\"Left early\"}");
-        String s2 = perform(post("/api/trainer/sessions/start"), trainer, startJson(id(b), 40, 40, 5, str(b, "$.qrPayload")))
+        perform(post("/api/trainer/sessions/" + id(s1) + "/end"), trainer,
+                "{\"latitude\":40,\"longitude\":40,\"accuracy\":5}");
+        perform(post("/api/admin/sessions/" + id(s1) + "/review"), admin, "{\"status\":\"REVIEWED\"}");
+        String s2 = perform(post("/api/trainer/sessions/start"), trainer, startJson(40, 40, 5))
                 .andReturn().getResponse().getContentAsString();
         sessionService.autoClose(id(s2), Duration.ofHours(12), Instant.now().plus(Duration.ofHours(13)));
         getAs("/api/admin/audit?targetType=SESSION&targetId=" + id(s1), admin)
-                .andExpect(jsonPath("$.content[0].action").value("SESSION_CLOSED_BY_ADMIN"))
-                .andExpect(jsonPath("$.content[0].details").value("Left early"))
+                .andExpect(jsonPath("$.content[0].action").value("SESSION_REVIEW_UPDATED"))
+                .andExpect(jsonPath("$.content[0].details").value("PENDING → REVIEWED"))
                 .andExpect(jsonPath("$.content[0].actorId").isNumber());
         getAs("/api/admin/audit?targetType=SESSION&targetId=" + id(s2), admin)
                 .andExpect(jsonPath("$.content[0].action").value("SESSION_AUTO_CLOSED"))

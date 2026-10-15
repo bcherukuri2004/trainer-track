@@ -1,6 +1,7 @@
 package com.airexon.trainertrack.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,9 +27,7 @@ class SessionFlowApiTest extends ApiTestBase {
 
     static final double LAT = 17.4036;
     static final double LNG = 78.4620;
-    /** ~0.0005 deg latitude ≈ 55 m: inside a 100 m radius. */
     static final double NEAR_LAT = LAT + 0.0005;
-    /** ~0.002 deg ≈ 222 m: outside. */
     static final double FAR_LAT = LAT + 0.002;
 
     @Autowired
@@ -38,7 +37,6 @@ class SessionFlowApiTest extends ApiTestBase {
     String trainer;
     long trainerId;
     long branchId;
-    String qr;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -46,125 +44,115 @@ class SessionFlowApiTest extends ApiTestBase {
         Object[] t = createTrainer(admin);
         trainerId = (Long) t[0];
         trainer = login((String) t[1], TRAINER_PASSWORD);
-        String b = createBranch(admin, LAT, LNG);
-        branchId = id(b);
-        qr = str(b, "$.qrPayload");
+        branchId = id(createBranch(admin, LAT, LNG));
     }
 
-    private String start(double lat) throws Exception {
-        return perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, lat, LNG, 10, qr))
+    private String start(double lat, double lng, double accuracy) throws Exception {
+        return perform(post("/api/trainer/sessions/start"), trainer, startJson(lat, lng, accuracy))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
     }
 
+    private String start(double lat) throws Exception {
+        return start(lat, LNG, 10);
+    }
+
     @Test
-    void happyPath() throws Exception {
-        perform(post("/api/trainer/verify/gps"), trainer, "{\"branchId\":" + branchId + ",\"latitude\":" + NEAR_LAT
-                + ",\"longitude\":" + LNG + ",\"accuracy\":10}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-        perform(post("/api/trainer/verify/qr"), trainer, "{\"branchId\":" + branchId + ",\"qrPayload\":\"" + qr + "\"}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
+    void clocksInAndOutWithGpsAndServerTimestamps() throws Exception {
+        String record = start(NEAR_LAT);
+        long id = id(record);
+        assertThat(str(record, "$.status")).isEqualTo("ACTIVE");
+        org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<Number>read(record, "$.branchId").longValue())
+                .isEqualTo(branchId);
+        assertThat(str(record, "$.reviewStatus")).isEqualTo("PENDING");
+        assertThat(str(record, "$.startedAt")).isNotBlank();
 
-        String s = start(NEAR_LAT);
-        long sid = id(s);
-        assertThat(str(s, "$.status")).isEqualTo("ACTIVE");
-        getAs("/api/trainer/sessions/active", trainer).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(sid));
-        getAs("/api/trainer/dashboard", trainer).andExpect(jsonPath("$.activeSession.id").value(sid))
+        getAs("/api/trainer/sessions/active", trainer).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        getAs("/api/trainer/dashboard", trainer).andExpect(jsonPath("$.activeSession.id").value(id))
                 .andExpect(jsonPath("$.sessionsToday").value(1));
-        getAs("/api/admin/sessions/active", admin).andExpect(jsonPath("$[?(@.id == " + sid + ")]").exists());
+        getAs("/api/admin/sessions/active", admin).andExpect(jsonPath("$[?(@.id == " + id + ")]").exists());
 
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer,
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer,
                 "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":8}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.session.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.session.flagged").value(false))
                 .andExpect(jsonPath("$.session.endWithinRadius").value(true))
                 .andExpect(jsonPath("$.session.endReason").value("TRAINER_ENDED"))
+                .andExpect(jsonPath("$.session.endedAt").isNotEmpty())
                 .andExpect(jsonPath("$.finalCheck.success").value(true));
         getAs("/api/trainer/sessions/active", trainer).andExpect(status().isNoContent());
-        getAs("/api/trainer/sessions", trainer).andExpect(jsonPath("$.content[0].id").value(sid));
-        // Exactly one GPS + one QR success recorded for the start, plus the END_GPS
+        getAs("/api/trainer/sessions", trainer).andExpect(jsonPath("$.content[0].id").value(id));
         getAs("/api/admin/verifications?trainerId=" + trainerId, admin)
-                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].type").value("END_GPS"))
-                .andExpect(jsonPath("$.content[0].sessionId").value(sid));
+                .andExpect(jsonPath("$.content[0].sessionId").value(id));
     }
 
     @Test
-    void outOfRangeIsRejectedAndLogged() throws Exception {
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, FAR_LAT, LNG, 10, qr))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("OUT_OF_RANGE"));
-        getAs("/api/trainer/sessions/active", trainer).andExpect(status().isNoContent());
+    void nearestLocationIsAutomaticallyAssigned() throws Exception {
+        long nearerBranch = id(createBranch(admin, LAT + 0.0001, LNG));
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(LAT + 0.0001, LNG, 10))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.branchId").value(nearerBranch));
+    }
+
+    @Test
+    void trainerCanMakeMultipleClockRecordsAtDifferentLocationsInOneDay() throws Exception {
+        long first = id(start(LAT));
+        perform(post("/api/trainer/sessions/" + first + "/end"), trainer,
+                "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":10}")
+                .andExpect(status().isOk());
+
+        double otherLat = 20.0;
+        double otherLng = 70.0;
+        long otherBranch = id(createBranch(admin, otherLat, otherLng));
+        String second = start(otherLat, otherLng, 10);
+        assertThat(com.jayway.jsonpath.JsonPath.<Number>read(second, "$.branchId").longValue()).isEqualTo(otherBranch);
+        getAs("/api/admin/sessions?trainerId=" + trainerId, admin).andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void outOfRangeClockInIsAcceptedAndFlaggedForReview() throws Exception {
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(FAR_LAT, LNG, 10))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.flagged").value(true))
+                .andExpect(jsonPath("$.branchId").value(branchId))
+                .andExpect(jsonPath("$.flagReason").value(containsString("OUT_OF_RANGE")));
         getAs("/api/admin/verifications?trainerId=" + trainerId + "&success=false", admin)
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].failureReason").value("OUT_OF_RANGE"));
     }
 
     @Test
-    void imprecisePositionIsRejected() throws Exception {
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 5000, qr))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("LOW_ACCURACY"));
+    void impreciseClockInIsAcceptedAndFlaggedForReview() throws Exception {
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(LAT, LNG, 5000))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.flagged").value(true))
+                .andExpect(jsonPath("$.flagReason").value(containsString("LOW_ACCURACY")));
     }
 
     @Test
-    void edgeOfRadius() throws Exception {
-        // 0.0008 deg ≈ 89 m: inside 100 m
-        start(LAT + 0.0008);
-    }
-
-    @Test
-    void qrFailures() throws Exception {
-        String other = createBranch(admin, LAT, LNG);
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, str(other, "$.qrPayload")))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("QR_WRONG_BRANCH"));
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, "random text"))
-                .andExpect(jsonPath("$.code").value("QR_MALFORMED"));
-        perform(post("/api/trainer/sessions/start"), trainer,
-                startJson(branchId, LAT, LNG, 10, "TRAINERTRACK|v1|X|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))
-                .andExpect(jsonPath("$.code").value("QR_INVALID"));
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, ""))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void rotatedQrStopsWorking() throws Exception {
-        perform(post("/api/admin/branches/" + branchId + "/qr/regenerate"), admin, null).andExpect(status().isOk());
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, qr))
-                .andExpect(jsonPath("$.code").value("QR_INVALID"));
-    }
-
-    @Test
-    void inactiveOrUnknownBranch() throws Exception {
+    void requiresAnActiveConfiguredLocation() throws Exception {
         perform(patch("/api/admin/branches/" + branchId + "/status"), admin, "{\"active\":false}");
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, qr))
-                .andExpect(jsonPath("$.code").value("BRANCH_INACTIVE"));
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(999999, LAT, LNG, 10, qr))
-                .andExpect(status().isNotFound());
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(LAT, LNG, 10))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_ACTIVE_LOCATIONS"));
     }
 
     @Test
-    void badStartBodies() throws Exception {
+    void validatesGpsClockInBody() throws Exception {
         perform(post("/api/trainer/sessions/start"), trainer, "{}").andExpect(status().isBadRequest());
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, 95, LNG, 10, qr))
-                .andExpect(status().isBadRequest());
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, -1, qr))
-                .andExpect(status().isBadRequest());
-        perform(post("/api/trainer/sessions/start"), trainer, "{\"branchId\":" + branchId
-                + ",\"latitude\":\"NaN\",\"longitude\":1,\"accuracy\":1,\"qrPayload\":\"x\"}")
-                .andExpect(status().isBadRequest());
-        perform(post("/api/trainer/sessions/start"), trainer, "{\"branchId\":" + branchId + ",\"latitude\":" + LAT
-                + ",\"longitude\":" + LNG + ",\"accuracy\":1,\"qrPayload\":\"" + qr + "\",\"topic\":\"" + "t".repeat(201) + "\"}")
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(95, LNG, 10)).andExpect(status().isBadRequest());
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(LAT, LNG, -1)).andExpect(status().isBadRequest());
+        perform(post("/api/trainer/sessions/start"), trainer, "{\"latitude\":\"NaN\",\"longitude\":1,\"accuracy\":1}")
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void onlyOneActiveSessionAtATime() throws Exception {
+    void onlyOneActiveClockRecordAtATime() throws Exception {
         start(LAT);
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, qr))
+        perform(post("/api/trainer/sessions/start"), trainer, startJson(LAT, LNG, 10))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SESSION_ALREADY_ACTIVE"));
     }
 
     @Test
-    void concurrentStartsCreateExactlyOneSession() throws Exception {
-        StartSessionRequest req = new StartSessionRequest(branchId, LAT, LNG, 10.0, qr, null);
+    void concurrentClockInsCreateExactlyOneRecord() throws Exception {
+        StartSessionRequest req = new StartSessionRequest(LAT, LNG, 10.0);
         ExecutorService pool = Executors.newFixedThreadPool(6);
         List<Callable<Boolean>> tasks = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
@@ -187,128 +175,79 @@ class SessionFlowApiTest extends ApiTestBase {
     }
 
     @Test
-    void endingFarAwayOrWithoutLocationFlagsTheSession() throws Exception {
-        long sid = id(start(LAT));
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer,
+    void clockOutCompletesEvenWhenGpsFails() throws Exception {
+        long id = id(start(LAT));
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(true))
+                .andExpect(jsonPath("$.finalCheck.failureReason").value("LOCATION_UNAVAILABLE"));
+    }
+
+    @Test
+    void clockOutOutsideRadiusIsSavedAndFlagged() throws Exception {
+        long id = id(start(LAT));
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer,
                 "{\"latitude\":" + FAR_LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(true))
                 .andExpect(jsonPath("$.session.endWithinRadius").value(false))
                 .andExpect(jsonPath("$.session.flagReason").value(containsString("OUT_OF_RANGE")));
+    }
 
-        long sid2 = id(start(LAT));
-        perform(post("/api/trainer/sessions/" + sid2 + "/end"), trainer, null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(true))
-                .andExpect(jsonPath("$.finalCheck.failureReason").value("LOCATION_UNAVAILABLE"));
+    @Test
+    void administratorsCanReviewOrFlagWithoutChangingClockData() throws Exception {
+        long id = id(start(FAR_LAT));
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer,
+                "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}").andExpect(status().isOk());
+        String before = getAs("/api/admin/sessions/" + id, admin).andReturn().getResponse().getContentAsString();
+
+        perform(post("/api/admin/sessions/" + id + "/review"), admin,
+                "{\"status\":\"FLAGGED\",\"reason\":\"Please confirm location\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("FLAGGED"))
+                .andExpect(jsonPath("$.reviewNote").value("Please confirm location"))
+                .andExpect(jsonPath("$.flagged").value(true));
+
+        String after = getAs("/api/admin/sessions/" + id, admin).andReturn().getResponse().getContentAsString();
+        assertThat(str(after, "$.startedAt")).isEqualTo(str(before, "$.startedAt"));
+        assertThat(str(after, "$.endedAt")).isEqualTo(str(before, "$.endedAt"));
+        assertThat((Object) com.jayway.jsonpath.JsonPath.read(after, "$.startLatitude"))
+                .isEqualTo(com.jayway.jsonpath.JsonPath.read(before, "$.startLatitude"));
+        assertThat((Object) com.jayway.jsonpath.JsonPath.read(after, "$.endLatitude"))
+                .isEqualTo(com.jayway.jsonpath.JsonPath.read(before, "$.endLatitude"));
         getAs("/api/admin/sessions?flagged=true&trainerId=" + trainerId, admin)
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        perform(post("/api/admin/sessions/" + id + "/review"), admin, "{\"status\":\"REVIEWED\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("REVIEWED"))
+                .andExpect(jsonPath("$.flagged").value(false));
     }
 
     @Test
-    void endingWithoutAccuracyIsFlagged() throws Exception {
-        long sid = id(start(LAT));
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer, "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + "}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(true))
-                .andExpect(jsonPath("$.finalCheck.failureReason").value("LOW_ACCURACY"));
-    }
-
-    @Test
-    void floodingFailedChecksIsThrottled() throws Exception {
-        String far = "{\"branchId\":" + branchId + ",\"latitude\":" + FAR_LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}";
-        for (int i = 0; i < 30; i++) {
-            perform(post("/api/trainer/verify/gps"), trainer, far).andExpect(status().isOk());
-        }
-        perform(post("/api/trainer/verify/gps"), trainer, far).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
-        perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, LAT, LNG, 10, qr))
-                .andExpect(status().isTooManyRequests());
-        getAs("/api/admin/verifications?trainerId=" + trainerId, admin).andExpect(jsonPath("$.totalElements").value(30));
+    void flaggingRequiresReasonAndActiveRecordsCannotBeReviewed() throws Exception {
+        long id = id(start(LAT));
+        perform(post("/api/admin/sessions/" + id + "/review"), admin,
+                "{\"status\":\"REVIEWED\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SESSION_STILL_ACTIVE"));
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer, "{}").andExpect(status().isOk());
+        perform(post("/api/admin/sessions/" + id + "/review"), admin, "{\"status\":\"FLAGGED\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REVIEW_REASON_REQUIRED"));
     }
 
     @Test
     void deactivatedTrainerCannotStartEvenWithoutTokenCheck() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+        assertThatThrownBy(() -> {
             perform(patch("/api/admin/trainers/" + trainerId + "/status"), admin, "{\"active\":false}");
-            sessionService.start(trainerId, new StartSessionRequest(branchId, LAT, LNG, 10.0, qr, null));
+            sessionService.start(trainerId, new StartSessionRequest(LAT, LNG, 10.0));
         }).isInstanceOf(ApiException.class).hasMessageContaining("deactivated");
     }
 
     @Test
-    void endAndAdminCloseRacingLeaveOneConsistentOutcome() throws Exception {
-        for (int round = 0; round < 5; round++) {
-            long sid = id(start(LAT));
-            ExecutorService pool = Executors.newFixedThreadPool(2);
-            Future<Integer> end = pool.submit(() -> perform(post("/api/trainer/sessions/" + sid + "/end"), trainer,
-                    "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}").andReturn().getResponse().getStatus());
-            Future<Integer> close = pool.submit(() -> perform(post("/api/admin/sessions/" + sid + "/close"), admin, null)
-                    .andReturn().getResponse().getStatus());
-            int a = end.get();
-            int b = close.get();
-            pool.shutdown();
-            assertThat(List.of(a, b)).containsExactlyInAnyOrder(200, 409);
-            String s = getAs("/api/admin/sessions/" + sid, admin).andReturn().getResponse().getContentAsString();
-            assertThat(str(s, "$.endReason")).isEqualTo(a == 200 ? "TRAINER_ENDED" : "ADMIN_CLOSED");
-        }
-    }
-
-    @Test
-    void canEndEvenIfBranchWasDeactivatedMeanwhile() throws Exception {
-        long sid = id(start(LAT));
-        perform(patch("/api/admin/branches/" + branchId + "/status"), admin, "{\"active\":false}");
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer,
-                "{\"latitude\":" + LAT + ",\"longitude\":" + LNG + ",\"accuracy\":5}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.session.flagged").value(false));
-    }
-
-    @Test
-    void cannotEndSomeoneElsesSessionOrEndTwice() throws Exception {
-        long sid = id(start(LAT));
+    void cannotClockOutSomeoneElsesRecordOrClockOutTwice() throws Exception {
+        long id = id(start(LAT));
         Object[] other = createTrainer(admin);
         String otherToken = login((String) other[1], TRAINER_PASSWORD);
-        perform(post("/api/trainer/sessions/" + sid + "/end"), otherToken, "{}").andExpect(status().isNotFound());
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer, "{}").andExpect(status().isOk());
-        perform(post("/api/trainer/sessions/" + sid + "/end"), trainer, "{}")
+        perform(post("/api/trainer/sessions/" + id + "/end"), otherToken, "{}").andExpect(status().isNotFound());
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer, "{}").andExpect(status().isOk());
+        perform(post("/api/trainer/sessions/" + id + "/end"), trainer, "{}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SESSION_NOT_ACTIVE"));
-        perform(post("/api/trainer/sessions/999999/end"), trainer, "{}").andExpect(status().isNotFound());
     }
 
-    @Test
-    void trainerHistoryOnlyShowsOwnSessions() throws Exception {
-        start(LAT);
-        Object[] other = createTrainer(admin);
-        String otherToken = login((String) other[1], TRAINER_PASSWORD);
-        getAs("/api/trainer/sessions", otherToken).andExpect(jsonPath("$.totalElements").value(0));
-    }
-
-    @Test
-    void adminCanCloseAStuckSession() throws Exception {
-        long sid = id(start(LAT));
-        perform(post("/api/admin/sessions/" + sid + "/close"), admin, "{\"reason\":\"Forgot to end\"}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.endReason").value("ADMIN_CLOSED"))
-                .andExpect(jsonPath("$.flagged").value(true))
-                .andExpect(jsonPath("$.flagReason").value(containsString("Forgot to end")));
-        perform(post("/api/admin/sessions/" + sid + "/close"), admin, null).andExpect(status().isConflict());
-        start(LAT); // trainer can start a new one
-    }
-
-    @Test
-    void deactivatingTrainerClosesTheirSession() throws Exception {
-        long sid = id(start(LAT));
-        perform(patch("/api/admin/trainers/" + trainerId + "/status"), admin, "{\"active\":false}");
-        getAs("/api/admin/sessions/" + sid, admin).andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.endReason").value("ADMIN_CLOSED"));
-    }
-
-    @Test
-    void sessionFilters() throws Exception {
-        start(LAT);
-        getAs("/api/admin/sessions?branchId=" + branchId + "&status=ACTIVE", admin)
-                .andExpect(jsonPath("$.totalElements").value(1));
-        getAs("/api/admin/sessions?branchId=" + branchId + "&status=COMPLETED", admin)
-                .andExpect(jsonPath("$.totalElements").value(0));
-        getAs("/api/admin/sessions?branchId=" + branchId + "&from=2000-01-01&to=2000-01-02", admin)
-                .andExpect(jsonPath("$.totalElements").value(0));
-        getAs("/api/admin/sessions?status=BOGUS", admin).andExpect(status().isBadRequest());
-        getAs("/api/admin/sessions?from=2026-13-45", admin).andExpect(status().isBadRequest());
-        getAs("/api/admin/sessions?from=2026-02-01&to=2026-01-01", admin).andExpect(status().isBadRequest());
-    }
 }

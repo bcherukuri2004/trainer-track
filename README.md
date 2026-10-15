@@ -1,13 +1,13 @@
 # TrainerTrack
 
-Trainer session and branch tracking for Airexon Global. Trainers sign in on their phone, choose the branch
-they're teaching at, prove they're there (GPS radius check + the branch's QR code), and start and end
-sessions. Administrators manage trainers and branches, watch live sessions, review every verification
-attempt and export reports.
+Trainer clock-in/out and branch tracking for Airexon Global. Trainers sign in on their phone and clock
+in and out; GPS coordinates and server timestamps are recorded automatically. The system tags each
+event to the nearest active admin-configured location, while administrators review location and hours,
+manage trainers and locations, monitor live clock records and export reports.
 
 | Part | Stack |
 |---|---|
-| Frontend | React 19, Vite 8, TypeScript, TanStack Query, `qr-scanner` (camera), `qrcode` (printing) |
+| Frontend | React 19, Vite 8, TypeScript, TanStack Query |
 | Backend | Java 21, Spring Boot 4.0, Spring Security + JWT, Spring Data JPA / Hibernate 7, Flyway |
 | Database | MySQL 8.4+ (H2 in automated tests) |
 | Exports | CSV (UTF-8 with BOM) and Excel `.xlsx` (Apache POI) |
@@ -23,32 +23,30 @@ take effect immediately on every device**. Login throttling (5 tries per account
 per-IP cap), and a full sign-in/sign-out audit trail.
 
 **Trainer management.** Add, edit, deactivate/reactivate, reset password, per-trainer stats.
-Deactivating a trainer signs them out and closes any running session (flagged for review).
+Deactivating a trainer signs them out; any active clock record remains unchanged and is handled by
+the automatic session-duration limit.
 
 **Branch management.** Code, name, address, coordinates, allowed radius (10–5000 m), open/closed.
-Each branch has a secret QR code. Admins print it, and can **issue a new code** at any time, which
-immediately invalidates the old poster.
+Admins define each work location, its coordinates, and its radius. Trainers never select a location.
 
-**GPS verification.** The browser's high-accuracy location is sent to the server, which computes the
-great-circle (haversine) distance to the branch and checks it against the radius. Fixes worse than
-±200 m are rejected as too imprecise.
+**Clock event location.** At clock-in and clock-out, the browser captures a high-accuracy GPS fix and
+the server records it with the event timestamp. The nearest active configured location is assigned
+automatically. Out-of-radius or imprecise fixes do not prevent clocking; they are flagged for admin
+review with their accuracy and distance retained.
 
-**QR verification.** Phone camera scanning, with a typed-code fallback. The server compares the code
-to the selected branch's secret in constant time and tells the trainer if it belongs to a different
-branch or has been replaced.
+**Clock records.** Each clock-in creates a record; clock-out completes it. A trainer may create
+multiple sequential records at different locations in one day, with only one active record at a time.
+Clock-out always completes even if GPS is unavailable, and the record is flagged for review. Records
+forgotten past the configured maximum duration are automatically closed and flagged.
 
-**Session management.** The server **re-checks GPS and QR at start** (the phone's earlier checks are
-not trusted). Only one active session per trainer, enforced with a database row lock. Ending runs a
-final GPS check; a failed or missing final check still ends the session but **flags it** for review.
-Admins can close sessions a trainer forgot to end.
+**Dashboards.** Trainer: clock-in/out control with a running clock, plus today/week/month figures and
+recent clock records. Admin: who is clocked in right now (auto-refreshes), today's figures and recent
+clock records.
 
-**Dashboards.** Trainer: a live session pass with a running clock, plus today/week/month figures and
-recent sessions. Admin: who is in session right now (auto-refreshes), today's figures, recent
-sessions and checks.
-
-**History and monitoring.** Session list filterable by trainer, branch, status, flagged, date range.
-Verification log (every GPS/QR check, passed or failed, with distance and accuracy). Sign-in
-activity. Filters live in the URL, so a filtered view can be bookmarked.
+**History and monitoring.** Clock records are filterable by trainer, location, status, review status
+and date range. Admins can mark completed records reviewed or flag them for follow-up with a reason;
+original clock times and GPS readings are read-only. Sign-in activity and GPS event logs are retained.
+Filters live in the URL, so a filtered view can be bookmarked.
 
 **Administrators.** Several admins can manage the system. You can't deactivate yourself, and the
 last active admin can't be deactivated, even if two admins try at the same instant.
@@ -78,12 +76,12 @@ All times are shown in India time (`Asia/Kolkata`, configurable) and stored in U
 
 | Question | Decision |
 |---|---|
-| What if the final GPS check fails? | The session still ends (a trainer must always be able to stop), but it is **flagged** with the reason. |
-| Can a trainer run two sessions at once? | No. One active session per trainer, enforced server-side under a lock. |
-| Fixed or rotating QR codes? | Fixed per branch, with one-click **reissue**. The typed fallback code is shown on the admin screen only, never printed on the poster. |
-| Which failed checks are recorded? | All of them. Successful pre-checks aren't duplicated; the successful GPS+QR pair is recorded once, linked to the session. |
+| How is a location chosen? | The nearest active admin-configured location is assigned from GPS; the trainer does not choose. |
+| What if a GPS fix is outside the radius or imprecise? | Clocking still succeeds. The record is flagged with the GPS result for administrator review. |
+| Can a trainer clock in at multiple locations in one day? | Yes, sequential clock records are allowed; only one may be active at a time. |
+| Can admins edit recorded clock times or GPS? | No. Admins can mark completed records reviewed or flag them for follow-up; source event data remains unchanged. |
 | Branch or trainer deleted? | Never hard-deleted (history must stay intact); they are deactivated/closed instead. |
-| Imprecise location? | Rejected above ±200 m (`app.gps.max-accuracy-meters`). |
+| Imprecise location? | Recorded but flagged for review above ±200 m (`app.gps.max-accuracy-meters`). |
 
 ---
 
@@ -114,7 +112,7 @@ change the URL there if yours is on 3306. It creates:
 
 plus two demo branches in Hyderabad. **Dev only**: these never exist in production.
 
-> Camera and location need a **secure context**. `localhost` counts, but to test on a real phone you
+> Location needs a **secure context**. `localhost` counts, but to test on a real phone you
 > must serve over HTTPS (deploy, or use a tunnel such as `cloudflared tunnel --url http://localhost:5173`).
 
 ---
@@ -122,18 +120,19 @@ plus two demo branches in Hyderabad. **Dev only**: these never exist in producti
 ## Tests
 
 ```bash
-cd backend && ./mvnw test           # 150 unit + API tests (H2, no MySQL needed); JaCoCo report in target/site/jacoco
-cd frontend && npm test             # 70 unit/component tests (Vitest + Testing Library)
+cd backend && ./mvnw test           # unit + API tests (H2, no MySQL needed); JaCoCo report in target/site/jacoco
+cd frontend && npm test             # unit/component tests (Vitest + Testing Library)
 cd frontend && npm run coverage     # same, with a coverage report
-cd frontend && npm run e2e          # 19 Playwright browser tests incl. axe accessibility scans (needs backend + frontend running)
+cd frontend && npm run e2e          # Playwright browser tests incl. axe accessibility scans (needs backend + frontend running)
 ```
 
-Postman: `docs/postman/TrainerTrack.postman_collection.json` (35 requests, runnable top to bottom; set
-`baseUrl`, run *Log in as admin* first). CI: `.gitlab-ci.yml` runs all of the above and builds images on `main`.
+Postman: `docs/postman/TrainerTrack.postman_collection.json` (set `baseUrl`, run *Log in as admin* first).
+Branch QR tools remain available to administrators for legacy use; trainers clock in/out using GPS and do not scan QR codes.
+CI: `.gitlab-ci.yml` runs all of the above and builds images on `main`.
 
 The tests deliberately try to break things: forged/`alg:none`/revoked tokens, role escalation, other
-trainers' sessions, out-of-range and imprecise GPS, wrong/old/malformed QR codes, concurrent session
-starts, end-vs-admin-close races, parallel password guessing, duplicate-create races, multibyte
+trainers' records, out-of-range and imprecise GPS, concurrent clock-in attempts,
+parallel password guessing, duplicate-create races, multibyte
 passwords, oversized input, bad dates, formula injection in exports, and 5,000-row Excel files.
 E2E tests fake the phone's location and drive the real UI on a Pixel-sized viewport.
 
@@ -180,9 +179,9 @@ All endpoints are under `/api`, JSON in/out, `Authorization: Bearer <token>`. Er
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` |
-| Trainer | `GET /trainer/dashboard`, `GET /trainer/branches`, `POST /trainer/verify/gps`, `POST /trainer/verify/qr`, `POST /trainer/sessions/start`, `POST /trainer/sessions/{id}/end`, `GET /trainer/sessions/active`, `GET /trainer/sessions` |
-| Admin: people & places | `GET/POST /admin/trainers`, `GET/PUT /admin/trainers/{id}`, `PATCH /admin/trainers/{id}/status`, `POST /admin/trainers/{id}/reset-password`, `GET/POST /admin/branches`, `GET/PUT /admin/branches/{id}`, `PATCH /admin/branches/{id}/status`, `POST /admin/branches/{id}/qr/regenerate` |
-| Admin: monitoring | `GET /admin/dashboard`, `GET /admin/sessions`, `GET /admin/sessions/active`, `GET /admin/sessions/{id}`, `POST /admin/sessions/{id}/close`, `GET /admin/verifications`, `GET /admin/auth-events` |
+| Trainer | `GET /trainer/dashboard`, `POST /trainer/sessions/start` (GPS clock-in), `POST /trainer/sessions/{id}/end` (GPS clock-out), `GET /trainer/sessions/active`, `GET /trainer/sessions` |
+| Admin: people & places | `GET/POST /admin/trainers`, `GET/PUT /admin/trainers/{id}`, `PATCH /admin/trainers/{id}/status`, `POST /admin/trainers/{id}/reset-password`, `GET/POST /admin/branches`, `GET/PUT /admin/branches/{id}`, `PATCH /admin/branches/{id}/status`; branch QR regeneration is retained for legacy admin use |
+| Admin: monitoring | `GET /admin/dashboard`, `GET /admin/sessions`, `GET /admin/sessions/active`, `GET /admin/sessions/{id}`, `POST /admin/sessions/{id}/review`, `GET /admin/verifications`, `GET /admin/auth-events` |
 | Admin: accounts, history, import | `GET/POST /admin/admins`, `PUT /admin/admins/{id}`, `PATCH /admin/admins/{id}/status`, `POST /admin/admins/{id}/reset-password`, `GET /admin/audit`, `POST /admin/import/{trainers\|branches}` (`{csv, dryRun}`) |
 | Admin: reports | `GET /admin/reports/{daily-summary\|sessions\|trainer-activity\|branch-activity\|verifications}?from=YYYY-MM-DD&to=YYYY-MM-DD&format=json\|csv\|xlsx` |
 
@@ -193,10 +192,8 @@ List endpoints take `page` (0-based) and `size` (max 100) plus the filters shown
 ## Security notes and known limits
 
 - **Location can be faked.** A browser cannot prove a GPS reading is genuine (developer tools and
-  mock-location apps can override it). TrainerTrack makes faking costly and visible: the server
-  re-verifies everything, the QR secret is required too, every attempt (with coordinates and
-  accuracy) is logged for review, and sessions with failed end checks are flagged. For stronger
-  assurance, reissue branch QR codes regularly.
+  mock-location apps can override it). TrainerTrack records coordinates, accuracy and the server
+  timestamp at each clock event; administrators must review suspicious or out-of-radius records.
 - **Security testing done:** four independent agents attacked a live instance (auth/JWT/IDOR/business
   logic, injection/malformed input/DoS, frontend/deployment/dependencies, races/data integrity). Findings
   were fixed and regression-tested: spoofable client IP via `Forwarded`, a lockout counting race,
