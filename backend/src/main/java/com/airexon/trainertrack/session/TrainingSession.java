@@ -96,6 +96,13 @@ public class TrainingSession {
     @Column(name = "flag_reason", length = 255)
     private String flagReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status", nullable = false, length = 20)
+    private ReviewStatus reviewStatus = ReviewStatus.PENDING;
+
+    @Column(name = "review_note", length = 200)
+    private String reviewNote;
+
     protected TrainingSession() {
     }
 
@@ -131,6 +138,11 @@ public class TrainingSession {
         this.flagReason = flagReason == null ? reason : flagReason + "; " + reason;
     }
 
+    public void review(ReviewStatus status, String note) {
+        this.reviewStatus = status;
+        this.reviewNote = note;
+    }
+
     public Long getId() { return id; }
     public User getTrainer() { return trainer; }
     public Branch getBranch() { return branch; }
@@ -149,7 +161,11 @@ public class TrainingSession {
     public Double getEndDistanceM() { return endDistanceM; }
     public Boolean getEndWithinRadius() { return endWithinRadius; }
     public EndReason getEndReason() { return endReason; }
-    public boolean isFlagged() { return flagged; }
+    public boolean isFlagged() {
+        return reviewStatus == ReviewStatus.FLAGGED || (flagged && reviewStatus == ReviewStatus.PENDING);
+    }
     public String getFlagReason() { return flagReason; }
     public boolean isLocationErased() { return locationErased; }
+    public ReviewStatus getReviewStatus() { return reviewStatus; }
+    public String getReviewNote() { return reviewNote; }
 }

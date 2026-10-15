@@ -538,113 +538,7 @@
           ]
         },
         {
-          "name": "Open branches",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/trainer/branches",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "trainer",
-                "branches"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Check location (at the branch)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/trainer/verify/gps",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "trainer",
-                "verify",
-                "gps"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"latitude\": 17.4037,\n  \"longitude\": 78.4621,\n  \"accuracy\": 12\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('inside radius', () => pm.expect(pm.response.json().success).to.eql(true));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Check QR code",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/trainer/verify/qr",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "trainer",
-                "verify",
-                "qr"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"qrPayload\": \"{{qrPayload}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('QR matches', () => pm.expect(pm.response.json().success).to.eql(true));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Start session",
+          "name": "Clock in (GPS captured automatically)",
           "request": {
             "method": "POST",
             "header": [
@@ -666,7 +560,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"latitude\": 17.4037,\n  \"longitude\": 78.4621,\n  \"accuracy\": 12,\n  \"qrPayload\": \"{{qrPayload}}\",\n  \"topic\": \"Postman run\"\n}"
+              "raw": "{\n  \"latitude\": 17.4037,\n  \"longitude\": 78.4621,\n  \"accuracy\": 12\n}"
             }
           },
           "event": [
@@ -712,7 +606,7 @@
           ]
         },
         {
-          "name": "End session",
+          "name": "Clock out (GPS captured automatically)",
           "request": {
             "method": "POST",
             "header": [

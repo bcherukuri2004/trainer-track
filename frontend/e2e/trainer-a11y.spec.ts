@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, BRANCH_POINT, seed, signIn } from './helpers';
+import { ADMIN, seed, signIn } from './helpers';
 import { expectAccessible, expectNoHorizontalScroll } from './a11y';
 
 for (const mode of ['light', 'dark'] as const) {
@@ -7,25 +7,18 @@ for (const mode of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: mode });
     const s = await seed(request);
     await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ ...BRANCH_POINT, accuracy: 10 });
+    await context.setGeolocation({ ...s.point, accuracy: 10 });
     await signIn(page, s.email, s.password);
-    await expect(page.getByRole('heading', { name: 'Start a session' })).toBeVisible();
-    await expectAccessible(page, `start (${mode})`);
-    await expectNoHorizontalScroll(page, 'start');
+    await expect(page.getByRole('heading', { name: 'Clock in' })).toBeVisible();
+    await expectAccessible(page, `clock in (${mode})`);
+    await expectNoHorizontalScroll(page, 'clock in');
 
-    await page.getByLabel('Branch').selectOption({ label: s.branch.name });
-    await page.getByRole('button', { name: 'Check my location' }).click();
-    await page.getByRole('button', { name: 'Open camera' }).click();
-    await page.getByRole('button', { name: 'Enter code instead' }).click();
-    await page.getByLabel('Branch code').fill(s.branch.qrPayload);
-    await page.getByRole('button', { name: 'Check code' }).click();
-    await expectAccessible(page, `start steps done (${mode})`);
-    await page.getByRole('button', { name: 'Start session' }).click();
-    await expect(page.getByRole('region', { name: 'Session in progress' })).toBeVisible();
-    await expectAccessible(page, `session pass (${mode})`);
-    await expectNoHorizontalScroll(page, 'session pass');
+    await page.getByRole('button', { name: 'Clock in' }).click();
+    await expect(page.getByRole('region', { name: 'Clocked in' })).toBeVisible();
+    await expectAccessible(page, `clocked in (${mode})`);
+    await expectNoHorizontalScroll(page, 'clocked in');
 
-    for (const [link, heading] of [['History', 'Your sessions'], ['Account', 'Account']] as const) {
+    for (const [link, heading] of [['History', 'Your clock records'], ['Account', 'Account']] as const) {
       await page.getByRole('link', { name: link }).click();
       await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
       await expectAccessible(page, `${link} (${mode})`);

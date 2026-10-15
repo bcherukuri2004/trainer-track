@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../api/endpoints';
-import type { Session } from '../../api/types';
+import type { ReviewStatus, Session } from '../../api/types';
 import { BranchSelect, DateField, TrainerSelect } from '../../components/Filters';
 import { ElapsedClock, ErrorBox, Field, Modal, PageLoading, Pagination, SessionStatusPill, toast } from '../../components/ui';
 import { formatDate, formatDateTime, formatDuration, formatMeters, formatTime } from '../../lib/format';
@@ -39,19 +39,20 @@ export function SessionsPage() {
   const qc = useQueryClient();
   const f = useUrlFilters(KEYS);
   const [view, setView] = useState<Session | null>(null);
-  const [closing, setClosing] = useState<Session | null>(null);
-  const [reason, setReason] = useState('');
+  const [reviewReason, setReviewReason] = useState('');
   const list = useQuery({
     queryKey: ['admin', 'sessions', f.values, f.page],
     queryFn: () => adminApi.sessions({ ...f.values, page: f.page, size: 25 }),
     placeholderData: keepPreviousData,
     refetchInterval: f.values.status === 'ACTIVE' ? 30_000 : false,
   });
-  const close = useMutation({
-    mutationFn: (s: Session) => adminApi.closeSession(s.id, reason),
-    onSuccess: () => {
-      toast('Session closed');
-      setClosing(null); setReason('');
+  const review = useMutation({
+    mutationFn: ({ session, status }: { session: Session; status: ReviewStatus }) =>
+      adminApi.reviewSession(session.id, status, reviewReason),
+    onSuccess: (updated) => {
+      setView(updated);
+      setReviewReason('');
+      toast(updated.reviewStatus === 'REVIEWED' ? 'Clock record marked reviewed' : 'Clock record flagged for follow-up');
       void qc.invalidateQueries({ queryKey: ['admin'] });
     },
   });
@@ -98,12 +99,12 @@ export function SessionsPage() {
                         <td>{s.branchName}</td>
                         <td className="nowrap">{formatTime(s.startedAt)}–{s.endedAt ? formatTime(s.endedAt) : ''}</td>
                         <td className="num nowrap">{s.status === 'ACTIVE' ? <ElapsedClock since={s.startedAt} /> : formatDuration(s.durationSeconds)}</td>
-                        <td><SessionStatusPill s={s} />{s.flagged && s.flagReason && <div className="xs muted flag-note">{s.flagReason}</div>}</td>
+                        <td><SessionStatusPill s={s} />
+                          <div className="xs muted">Review: {s.reviewStatus.toLowerCase()}</div>
+                          {s.flagged && s.flagReason && <div className="xs muted flag-note">{s.flagReason}</div>}
+                        </td>
                         <td className="actions">
                           <button className="btn btn-ghost btn-sm" type="button" onClick={() => setView(s)}>Details</button>
-                          {s.status === 'ACTIVE' && (
-                            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setClosing(s)}>Close</button>
-                          )}
                         </td>
                       </tr>
                     ))}
@@ -114,17 +115,30 @@ export function SessionsPage() {
             </>
           )}
       </section>
-      {view && <Modal title={`Session #${view.id}`} onClose={() => setView(null)}><SessionDetail s={view} /></Modal>}
-      {closing && (
-        <Modal title="Close this session?" onClose={() => setClosing(null)}>
+      {view && (
+        <Modal title={`Clock record #${view.id}`} onClose={() => setView(null)}>
           <div className="stack">
-            <p>Use this when {closing.trainerName} forgot to end their session. It will be marked as closed by an administrator and flagged.</p>
-            <Field label="Reason (optional)" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
-            <ErrorBox error={close.error} />
-            <div className="row">
-              <button className="btn btn-danger" type="button" disabled={close.isPending} onClick={() => close.mutate(closing)}>Close session</button>
-              <button className="btn btn-secondary" type="button" onClick={() => setClosing(null)}>Cancel</button>
-            </div>
+            <SessionDetail s={view} />
+            <section className="stack-sm" aria-label="Administrator review">
+              <h3>Administrator review</h3>
+              <p className="small">Status: <strong>{view.reviewStatus.toLowerCase()}</strong>
+                {view.reviewNote && <> · {view.reviewNote}</>}
+              </p>
+              {view.status === 'COMPLETED' && (
+                <>
+                  <Field label="Follow-up reason (required to flag)" value={reviewReason} maxLength={200}
+                    onChange={(e) => setReviewReason(e.target.value)} />
+                  <ErrorBox error={review.error} />
+                  <div className="row">
+                    <button className="btn btn-secondary" type="button" disabled={review.isPending}
+                      onClick={() => review.mutate({ session: view, status: 'REVIEWED' })}>Mark reviewed</button>
+                    <button className="btn btn-danger" type="button" disabled={review.isPending || !reviewReason.trim()}
+                      onClick={() => review.mutate({ session: view, status: 'FLAGGED' })}>Flag for follow-up</button>
+                  </div>
+                </>
+              )}
+              <p className="xs muted">Original clock times and GPS readings are read-only. Review actions are recorded in change history.</p>
+            </section>
           </div>
         </Modal>
       )}

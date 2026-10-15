@@ -1,7 +1,7 @@
 import { api } from './client';
 import type {
-  AdminDashboard, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, GpsResult, LoginResponse, Me, Page, QrResult,
-  ReportSlug, ReportTable, Session, Trainer, TrainerBranch, TrainerDashboard, TrainerDetail, VerificationAttempt,
+  AdminDashboard, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, LoginResponse, Me, Page,
+  ReportSlug, ReportTable, ReviewStatus, Session, Trainer, TrainerDashboard, TrainerDetail, VerificationAttempt,
 } from './types';
 
 export interface Coords { latitude: number; longitude: number; accuracy: number }
@@ -17,11 +17,7 @@ export const authApi = {
 
 export const trainerApi = {
   dashboard: () => api<TrainerDashboard>('GET', '/trainer/dashboard'),
-  branches: () => api<TrainerBranch[]>('GET', '/trainer/branches'),
-  verifyGps: (branchId: number, c: Coords) => api<GpsResult>('POST', '/trainer/verify/gps', { branchId, ...c }),
-  verifyQr: (branchId: number, qrPayload: string) => api<QrResult>('POST', '/trainer/verify/qr', { branchId, qrPayload }),
-  start: (branchId: number, c: Coords, qrPayload: string, topic: string) =>
-    api<Session>('POST', '/trainer/sessions/start', { branchId, ...c, qrPayload, topic: topic || null }),
+  start: (c: Coords) => api<Session>('POST', '/trainer/sessions/start', c),
   end: (sessionId: number, c: Coords | null) =>
     api<EndSessionResponse>('POST', `/trainer/sessions/${sessionId}/end`, c ?? {}),
   history: (f: Filters) => api<Page<Session>>('GET', '/trainer/sessions', undefined, f),
@@ -55,7 +51,8 @@ export const adminApi = {
   setBranchActive: (id: number, active: boolean) => api<Branch>('PATCH', `/admin/branches/${id}/status`, { active }),
   regenerateQr: (id: number) => api<Branch>('POST', `/admin/branches/${id}/qr/regenerate`),
   sessions: (f: Filters) => api<Page<Session>>('GET', '/admin/sessions', undefined, f),
-  closeSession: (id: number, reason: string) => api<Session>('POST', `/admin/sessions/${id}/close`, { reason }),
+  reviewSession: (id: number, status: ReviewStatus, reason: string) =>
+    api<Session>('POST', `/admin/sessions/${id}/review`, { status, reason: reason || null }),
   verifications: (f: Filters) => api<Page<VerificationAttempt>>('GET', '/admin/verifications', undefined, f),
   authEvents: (f: Filters) => api<Page<AuthEvent>>('GET', '/admin/auth-events', undefined, f),
   importCsv: (kind: 'trainers' | 'branches', csv: string, dryRun: boolean) =>

@@ -32,5 +32,5 @@ export const SESSION = {
   topic: 'Hooks', startedAt: new Date(Date.now() - 3600_000).toISOString(), endedAt: null, durationSeconds: null,
   startLatitude: 17.4, startLongitude: 78.4, startAccuracyM: 10, startDistanceM: 23, endLatitude: null, endLongitude: null,
   endAccuracyM: null, endDistanceM: null, endWithinRadius: null, endReason: null, flagged: false, flagReason: null,
-  locationErased: false,
+  locationErased: false, reviewStatus: 'PENDING', reviewNote: null,
 };

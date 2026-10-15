@@ -17,18 +17,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.airexon.trainertrack.auth.AuthUser;
-import com.airexon.trainertrack.branch.BranchService;
-import com.airexon.trainertrack.branch.dto.BranchDtos.TrainerBranchResponse;
 import com.airexon.trainertrack.common.PageResponse;
 import com.airexon.trainertrack.session.dto.SessionDtos.EndSessionRequest;
 import com.airexon.trainertrack.session.dto.SessionDtos.EndSessionResponse;
 import com.airexon.trainertrack.session.dto.SessionDtos.SessionResponse;
 import com.airexon.trainertrack.session.dto.SessionDtos.StartSessionRequest;
 import com.airexon.trainertrack.session.dto.SessionDtos.TrainerDashboardResponse;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsCheckRequest;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsResult;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.QrCheckRequest;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.QrResult;
 
 import jakarta.validation.Valid;
 
@@ -37,31 +31,14 @@ import jakarta.validation.Valid;
 public class TrainerController {
 
     private final SessionService sessions;
-    private final BranchService branches;
 
-    public TrainerController(SessionService sessions, BranchService branches) {
+    public TrainerController(SessionService sessions) {
         this.sessions = sessions;
-        this.branches = branches;
     }
 
     @GetMapping("/dashboard")
     public TrainerDashboardResponse dashboard(@AuthenticationPrincipal AuthUser me) {
         return sessions.trainerDashboard(me.id());
-    }
-
-    @GetMapping("/branches")
-    public List<TrainerBranchResponse> branches() {
-        return branches.listActiveForTrainer();
-    }
-
-    @PostMapping("/verify/gps")
-    public GpsResult verifyGps(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody GpsCheckRequest body) {
-        return sessions.previewGps(me.id(), body);
-    }
-
-    @PostMapping("/verify/qr")
-    public QrResult verifyQr(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody QrCheckRequest body) {
-        return sessions.previewQr(me.id(), body);
     }
 
     @PostMapping("/sessions/start")

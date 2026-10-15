@@ -16,14 +16,14 @@ export function TrainerHome() {
       {d.activeSession ? <ActivePass session={d.activeSession} /> : <StartFlow />}
 
       <section aria-label="Your numbers" className="t-stats">
-        <div><strong>{d.sessionsToday}</strong><span>sessions today</span></div>
-        <div><strong>{formatHours(d.completedSecondsThisWeek)}</strong><span>trained this week</span></div>
-        <div><strong>{d.sessionsThisMonth}</strong><span>sessions this month</span></div>
+        <div><strong>{d.sessionsToday}</strong><span>clock-ins today</span></div>
+        <div><strong>{formatHours(d.completedSecondsThisWeek)}</strong><span>hours this week</span></div>
+        <div><strong>{d.sessionsThisMonth}</strong><span>clock-ins this month</span></div>
       </section>
 
       {d.recentSessions.length > 0 && (
         <section className="stack-sm">
-          <h2>Recent sessions</h2>
+          <h2>Recent clock records</h2>
           <ul className="t-list">
             {d.recentSessions.map((s) => (
               <li key={s.id}>

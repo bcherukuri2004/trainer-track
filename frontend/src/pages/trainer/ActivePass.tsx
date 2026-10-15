@@ -8,7 +8,7 @@ import { ElapsedClock, ErrorBox, Modal, Spinner, toast } from '../../components/
 import { failureText, formatDuration, formatMeters, formatTime } from '../../lib/format';
 import { getPosition, LocationError } from '../../lib/geo';
 
-/** The session "pass": the one thing a trainer looks at while teaching. */
+/** The active clock record and its clock-out action. */
 export function ActivePass({ session }: { session: Session }) {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -32,10 +32,10 @@ export function ActivePass({ session }: { session: Session }) {
     onSuccess: (r) => {
       setConfirming(false);
       setResult(r);
-      toast('Session ended');
+      toast('Clocked out');
     },
     onError: (err) => {
-      // Already ended (e.g. the first response was lost, or an admin closed it): just refresh.
+      // Already ended (e.g. the first response was lost, or the time limit was reached): refresh.
       if (err instanceof ApiError && err.status === 409) {
         setConfirming(false);
         toast('This session has already ended');
@@ -47,14 +47,14 @@ export function ActivePass({ session }: { session: Session }) {
   if (result) {
     const ok = result.finalCheck.success;
     return (
-      <section className="pass pass-done" aria-label="Session ended">
-        <p className="pass-kicker">Session ended</p>
+      <section className="pass pass-done" aria-label="Clocked out">
+        <p className="pass-kicker">Clocked out</p>
         <h1 className="pass-branch">{result.session.branchName}</h1>
         <p className="pass-clock">{formatDuration(result.session.durationSeconds)}</p>
         <div className={`alert ${ok ? 'alert-ok' : 'alert-warn'}`}>
           {ok
-            ? `Final location confirmed, ${formatMeters(result.finalCheck.distanceMeters)} from the branch.`
-            : `Final location check failed (${failureText(result.finalCheck.failureReason)}). The session is saved and marked for admin review.`}
+          ? `Clock-out location recorded, ${formatMeters(result.finalCheck.distanceMeters)} from the nearest location.`
+          : `Clock-out location needs review (${failureText(result.finalCheck.failureReason)}). Your time is recorded.`}
         </div>
         {locNote && <p className="small muted">{locNote}</p>}
         <button className="btn btn-block" type="button"
@@ -64,28 +64,27 @@ export function ActivePass({ session }: { session: Session }) {
   }
 
   return (
-    <section className="pass" aria-label="Session in progress">
+    <section className="pass" aria-label="Clocked in">
       <div className="spread">
-        <p className="pass-kicker"><span className="pill pill-live">In progress</span></p>
-        <span className="small muted">Started {formatTime(session.startedAt)}</span>
+        <p className="pass-kicker"><span className="pill pill-live">Clocked in</span></p>
+        <span className="small muted">At {formatTime(session.startedAt)}</span>
       </div>
       <h1 className="pass-branch">{session.branchName}</h1>
-      {session.topic && <p className="pass-topic">{session.topic}</p>}
       <ElapsedClock since={session.startedAt} className="pass-clock" />
-      <ul className="stamps" aria-label="Verification">
-        <li className="stamp">Location ✓<span>{formatMeters(session.startDistanceM)} from branch</span></li>
-        <li className="stamp">QR ✓<span>Branch code matched</span></li>
+      <ul className="stamps" aria-label="Clock-in details">
+        <li className="stamp">Location recorded<span>{formatMeters(session.startDistanceM)} from nearest location</span></li>
+        {session.flagged && <li className="stamp">Needs review<span>{session.flagReason ?? 'Location requires administrator review'}</span></li>}
       </ul>
-      <button className="btn btn-big btn-block" type="button" onClick={() => setConfirming(true)}>End session</button>
+      <button className="btn btn-big btn-block" type="button" onClick={() => setConfirming(true)}>Clock out</button>
 
       {confirming && (
-        <Modal title="End this session?" onClose={() => !end.isPending && setConfirming(false)}>
+        <Modal title="Clock out?" onClose={() => !end.isPending && setConfirming(false)}>
           <div className="stack">
-            <p>We’ll check your location one last time. Stay at the branch until this finishes.</p>
+            <p>Your clock-out time and current location will be recorded automatically. Location mismatches can be reviewed by an administrator.</p>
             <ErrorBox error={end.error} />
             <div className="row">
               <button className="btn" type="button" disabled={end.isPending} onClick={() => end.mutate()}>
-                {end.isPending ? <><Spinner label="Ending" /> Checking location…</> : 'End session'}
+                {end.isPending ? <><Spinner label="Clocking out" /> Capturing location…</> : 'Clock out'}
               </button>
               <button className="btn btn-secondary" type="button" disabled={end.isPending}
                 onClick={() => setConfirming(false)}>Keep going</button>

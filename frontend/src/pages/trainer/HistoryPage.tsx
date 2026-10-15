@@ -16,7 +16,7 @@ export function HistoryPage() {
 
   return (
     <div className="stack">
-      <h1>Your sessions</h1>
+      <h1>Your clock records</h1>
       <div className="row">
         <div className="field" style={{ flex: 1 }}>
           <label htmlFor="h-from">From</label>
@@ -28,7 +28,7 @@ export function HistoryPage() {
         </div>
       </div>
       {q.isPending ? <PageLoading /> : q.isError ? <ErrorBox error={q.error} /> : q.data.content.length === 0 ? (
-        <div className="panel empty">No sessions {from || to ? 'in this date range' : 'yet. Your first one will show up here'}.</div>
+        <div className="panel empty">No clock records {from || to ? 'in this date range' : 'yet. Your first one will show up here'}.</div>
       ) : (
         <>
           <ul className="t-list">

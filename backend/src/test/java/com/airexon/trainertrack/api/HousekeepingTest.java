@@ -37,7 +37,6 @@ class HousekeepingTest extends ApiTestBase {
     String trainer;
     long trainerId;
     long branchId;
-    String qr;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -47,7 +46,6 @@ class HousekeepingTest extends ApiTestBase {
         trainer = login((String) t[1], TRAINER_PASSWORD);
         String b = createBranch(admin, 30.0, 30.0);
         branchId = id(b);
-        qr = str(b, "$.qrPayload");
     }
 
     /** Housekeeping as if the clock were {@code ahead} in the future. */
@@ -60,7 +58,7 @@ class HousekeepingTest extends ApiTestBase {
     }
 
     long startSession() throws Exception {
-        return id(perform(post("/api/trainer/sessions/start"), trainer, startJson(branchId, 30.0, 30.0, 5, qr))
+        return id(perform(post("/api/trainer/sessions/start"), trainer, startJson(30.0, 30.0, 5))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 

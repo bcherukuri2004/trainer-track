@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.airexon.trainertrack.common.ApiException;
 import com.airexon.trainertrack.common.PageResponse;
 import com.airexon.trainertrack.common.Pages;
-import com.airexon.trainertrack.session.EndReason;
 import com.airexon.trainertrack.session.SessionStatus;
 import com.airexon.trainertrack.session.TrainingSession;
 import com.airexon.trainertrack.session.TrainingSessionRepository;
@@ -121,10 +120,7 @@ public class TrainerService {
         return toResponse(u);
     }
 
-    /**
-     * Deactivating signs the trainer out everywhere and closes any open session (flagged for review),
-     * so a disabled account can never leave a session running.
-     */
+    /** Deactivation revokes tokens but never fabricates or edits a trainer's clock-out event. */
     @Transactional
     public TrainerResponse setActive(Long id, boolean active) {
         // Same row lock as session start/end, so a start can't slip in while we deactivate.
@@ -137,11 +133,8 @@ public class TrainerService {
         String details = null;
         if (!active) {
             u.revokeTokens();
-            var open = sessions.findFirstByTrainerIdAndStatus(id, SessionStatus.ACTIVE);
-            if (open.isPresent()) {
-                open.get().complete(Instant.now(), EndReason.ADMIN_CLOSED, null, null, null, null, null);
-                open.get().flag("Closed because the trainer was deactivated");
-                details = "Running session #" + open.get().getId() + " was closed";
+            if (sessions.findFirstByTrainerIdAndStatus(id, SessionStatus.ACTIVE).isPresent()) {
+                details = "An active clock record was left unchanged and will be auto-closed at the configured limit if needed";
             }
         }
         audit.record(active ? AuditAction.TRAINER_REACTIVATED : AuditAction.TRAINER_DEACTIVATED, "TRAINER", u.getId(),

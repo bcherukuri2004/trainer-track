@@ -1,17 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, API, BRANCH_POINT, seed, signIn } from './helpers';
+import { ADMIN, API, seed, signIn } from './helpers';
 
 test.describe('admin', () => {
-  test('sees a live session, closes it, and exports reports', async ({ page, request }) => {
+  test('sees a live clock record, reviews it after clock-out, and exports reports', async ({ page, request }) => {
     const s = await seed(request);
     // Trainer starts a session through the API.
     const login = await request.post(`${API}/auth/login`, { data: { email: s.email, password: s.password } });
     const trainerToken = (await login.json()).token;
     const start = await request.post(`${API}/trainer/sessions/start`, {
       headers: { Authorization: `Bearer ${trainerToken}` },
-      data: { branchId: s.branch.id, ...BRANCH_POINT, accuracy: 10, qrPayload: s.branch.qrPayload, topic: 'Live board check' },
+      data: { ...s.point, accuracy: 10 },
     });
     expect(start.status()).toBe(201);
+    const started = await start.json();
 
     await signIn(page, ADMIN.email, ADMIN.password);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
@@ -20,19 +21,30 @@ test.describe('admin', () => {
 
     await page.getByRole('link', { name: 'Manage active sessions' }).click();
     await expect(page).toHaveURL(/status=ACTIVE/);
-    const row = page.getByRole('row', { name: new RegExp(s.trainerName) });
-    await row.getByRole('button', { name: 'Close' }).click();
-    await page.getByLabel('Reason (optional)').fill('E2E cleanup');
-    await page.getByRole('dialog').getByRole('button', { name: 'Close session' }).click();
-    await expect(page.getByText('Session closed')).toBeVisible();
+    const row = page.getByRole('row', { name: new RegExp(`${s.trainerName}.*${s.branch.name}`) }).first();
+    await expect(row).toBeVisible();
+    const ended = await request.post(`${API}/trainer/sessions/${started.id}/end`, {
+      headers: { Authorization: 'Bearer ' + trainerToken },
+      data: { ...s.point, accuracy: 10 },
+    });
+    expect(ended.status()).toBe(200);
+    await page.getByLabel('Status').selectOption('COMPLETED');
+    const completedRow = page.getByRole('row', { name: new RegExp(`${s.trainerName}.*${s.branch.name}`) }).first();
+    await completedRow.getByRole('button', { name: 'Details' }).click();
+    await page.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(page.getByText('Clock record marked reviewed')).toBeVisible();
+    await page.getByRole('button', { name: 'Close dialog' }).click();
 
     await page.getByRole('link', { name: 'Reports' }).click();
     await page.getByRole('radio', { name: /Sessions/ }).click();
-    await expect(page.getByRole('cell', { name: s.trainerName }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Session Report' })).toBeVisible();
     const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Excel' }).click()]);
     expect(xlsx.suggestedFilename()).toMatch(/^trainertrack-sessions-.*\.xlsx$/);
     const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()]);
     expect(csv.suggestedFilename()).toMatch(/\.csv$/);
+    // The on-screen preview shows only the first 50 rows; the export holds them all.
+    const fs = await import('node:fs/promises');
+    expect(await fs.readFile(await csv.path(), 'utf8')).toContain(s.trainerName);
   });
 
   test('adds a trainer, validates input, and deactivates them', async ({ page }) => {

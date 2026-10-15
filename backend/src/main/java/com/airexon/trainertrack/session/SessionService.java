@@ -28,17 +28,15 @@ import com.airexon.trainertrack.session.dto.SessionDtos.EndSessionResponse;
 import com.airexon.trainertrack.session.dto.SessionDtos.SessionResponse;
 import com.airexon.trainertrack.session.dto.SessionDtos.StartSessionRequest;
 import com.airexon.trainertrack.session.dto.SessionDtos.TrainerDashboardResponse;
+import com.airexon.trainertrack.session.ReviewStatus;
 import com.airexon.trainertrack.user.User;
 import com.airexon.trainertrack.user.UserRepository;
+import com.airexon.trainertrack.verification.Geo;
 import com.airexon.trainertrack.verification.VerificationAttempt;
 import com.airexon.trainertrack.verification.VerificationFailure;
 import com.airexon.trainertrack.verification.VerificationService;
-import com.airexon.trainertrack.verification.VerificationThrottle;
 import com.airexon.trainertrack.verification.VerificationType;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsCheckRequest;
 import com.airexon.trainertrack.verification.dto.VerificationDtos.GpsResult;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.QrCheckRequest;
-import com.airexon.trainertrack.verification.dto.VerificationDtos.QrResult;
 
 @Service
 public class SessionService {
@@ -47,53 +45,24 @@ public class SessionService {
     private final UserRepository users;
     private final BranchRepository branches;
     private final VerificationService verification;
-    private final VerificationThrottle throttle;
     private final AuditService audit;
     private final Clock clock;
     private final ZoneId zone;
 
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
-            VerificationService verification, VerificationThrottle throttle, Clock clock, AppProperties props,
-            AuditService audit) {
+            VerificationService verification, Clock clock, AppProperties props, AuditService audit) {
         this.audit = audit;
         this.sessions = sessions;
         this.users = users;
         this.branches = branches;
         this.verification = verification;
-        this.throttle = throttle;
         this.clock = clock;
         this.zone = props.timezone();
     }
 
-    /** Step-by-step GPS check for the trainer UI. Only failures are logged; the start logs the success. */
-    @Transactional
-    public GpsResult previewGps(Long trainerId, GpsCheckRequest req) {
-        throttle.checkAllowed(trainerId);
-        Branch branch = findBranch(req.branchId());
-        GpsResult r = verification.checkGps(branch, req.latitude(), req.longitude(), req.accuracy());
-        if (!r.success()) {
-            throttle.recordFailure(trainerId);
-            verification.recordGps(trainer(trainerId), branch, VerificationType.GPS, req.latitude(), req.longitude(),
-                    req.accuracy(), r);
-        }
-        return r;
-    }
-
-    @Transactional
-    public QrResult previewQr(Long trainerId, QrCheckRequest req) {
-        throttle.checkAllowed(trainerId);
-        Branch branch = findBranch(req.branchId());
-        QrResult r = verification.checkQr(branch, req.qrPayload());
-        if (!r.success()) {
-            throttle.recordFailure(trainerId);
-            verification.recordQr(trainer(trainerId), branch, r);
-        }
-        return r;
-    }
-
     /**
-     * Starts a session after re-checking GPS and QR on the server (the client's earlier checks are not
-     * trusted). Failed attempts are kept even though the request fails.
+     * Starts a clock record using the nearest active location. Location problems are recorded for
+     * administrator review, but do not prevent clocking in.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public SessionResponse start(Long trainerId, StartSessionRequest req) {
@@ -101,31 +70,28 @@ public class SessionService {
         if (!trainer.isActive()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "Your account is deactivated");
         }
-        throttle.checkAllowed(trainerId);
         if (sessions.findFirstByTrainerIdAndStatus(trainerId, SessionStatus.ACTIVE).isPresent()) {
             throw ApiException.conflict("SESSION_ALREADY_ACTIVE", "You already have an active session. End it first");
         }
-        Branch branch = findBranch(req.branchId());
+        List<Branch> candidates = branches.findByActiveTrueOrderByNameAsc();
+        if (candidates.isEmpty()) {
+            throw ApiException.conflict("NO_ACTIVE_LOCATIONS", "No active locations are configured. Ask an administrator");
+        }
+        Branch branch = candidates.stream()
+                .min(java.util.Comparator.comparingDouble(b -> Geo.distanceMeters(req.latitude(), req.longitude(),
+                        b.getLatitude(), b.getLongitude())))
+                .orElseThrow();
 
         GpsResult gps = verification.checkGps(branch, req.latitude(), req.longitude(), req.accuracy());
         VerificationAttempt gpsAttempt = verification.recordGps(trainer, branch, VerificationType.GPS,
                 req.latitude(), req.longitude(), req.accuracy(), gps);
-        if (!gps.success()) {
-            throttle.recordFailure(trainerId);
-            throw verificationFailed(gps.failureReason());
-        }
-        QrResult qr = verification.checkQr(branch, req.qrPayload());
-        VerificationAttempt qrAttempt = verification.recordQr(trainer, branch, qr);
-        if (!qr.success()) {
-            throttle.recordFailure(trainerId);
-            throw verificationFailed(qr.failureReason());
-        }
 
-        String topic = req.topic() == null || req.topic().isBlank() ? null : req.topic().trim();
-        TrainingSession s = sessions.save(new TrainingSession(trainer, branch, topic, clock.instant(),
+        TrainingSession s = sessions.save(new TrainingSession(trainer, branch, null, clock.instant(),
                 req.latitude(), req.longitude(), req.accuracy(), gps.distanceMeters()));
         gpsAttempt.attachTo(s);
-        qrAttempt.attachTo(s);
+        if (!gps.success()) {
+            s.flag("Clock-in location needs review: " + gps.failureReason());
+        }
         return SessionMapper.toResponse(s);
     }
 
@@ -150,8 +116,14 @@ public class SessionService {
         attempt.attachTo(s);
 
         Double distance = check.distanceMeters() < 0 ? null : check.distanceMeters();
+        Boolean withinRadius = null;
+        if (check.success()) {
+            withinRadius = true;
+        } else if (check.failureReason() == VerificationFailure.OUT_OF_RANGE) {
+            withinRadius = false;
+        }
         s.complete(clock.instant(), EndReason.TRAINER_ENDED, attempt.getLatitude(), attempt.getLongitude(), acc,
-                distance, check.success());
+                distance, withinRadius);
         if (!check.success()) {
             s.flag("Final GPS check failed: " + check.failureReason());
         }
@@ -159,21 +131,23 @@ public class SessionService {
     }
 
     @Transactional
-    public SessionResponse adminClose(Long sessionId, String reason) {
-        // Take the same per-trainer lock as start/end before reading the session, so they serialise.
-        Long trainerId = sessions.findTrainerIdById(sessionId).orElseThrow(() -> ApiException.notFound("Session"));
-        users.findByIdForUpdate(trainerId);
-        // Locking read: on MySQL a plain read here could return the snapshot from before we waited for the lock.
+    public SessionResponse review(Long sessionId, ReviewStatus status, String reason) {
         TrainingSession s = sessions.findWithDetailsByIdForUpdate(sessionId)
                 .orElseThrow(() -> ApiException.notFound("Session"));
-        if (s.getStatus() != SessionStatus.ACTIVE) {
-            throw ApiException.conflict("SESSION_NOT_ACTIVE", "This session has already ended");
+        if (s.getStatus() != SessionStatus.COMPLETED) {
+            throw ApiException.conflict("SESSION_STILL_ACTIVE", "A clock record can be reviewed after clock-out");
         }
-        s.complete(clock.instant(), EndReason.ADMIN_CLOSED, null, null, null, null, null);
-        s.flag("Closed by administrator" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim()));
-        audit.record(AuditAction.SESSION_CLOSED_BY_ADMIN, "SESSION", s.getId(),
-                s.getTrainer().getFullName() + " at " + s.getBranch().getName(),
-                reason == null || reason.isBlank() ? null : reason.trim());
+        String note = reason == null || reason.isBlank() ? null : reason.trim();
+        if (status == ReviewStatus.FLAGGED && note == null) {
+            throw ApiException.badRequest("REVIEW_REASON_REQUIRED", "A reason is required when flagging a clock record");
+        }
+        String before = s.getReviewStatus() + (s.getReviewNote() == null ? "" : ": " + s.getReviewNote());
+        String after = status + (note == null ? "" : ": " + note);
+        if (s.getReviewStatus() != status || !java.util.Objects.equals(s.getReviewNote(), note)) {
+            s.review(status, note);
+            audit.record(AuditAction.SESSION_REVIEW_UPDATED, "SESSION", s.getId(),
+                    s.getTrainer().getFullName() + " at " + s.getBranch().getName(), before + " → " + after);
+        }
         return SessionMapper.toResponse(s);
     }
 
@@ -244,15 +218,4 @@ public class SessionService {
                         .map(SessionMapper::toResponse).toList());
     }
 
-    private Branch findBranch(Long id) {
-        return branches.findById(id).orElseThrow(() -> ApiException.notFound("Branch"));
-    }
-
-    private User trainer(Long id) {
-        return users.findById(id).orElseThrow(() -> ApiException.notFound("Trainer"));
-    }
-
-    private static ApiException verificationFailed(VerificationFailure f) {
-        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, f.name(), f.message());
-    }
 }

@@ -68,7 +68,10 @@ public interface TrainingSessionRepository
 
     long countByStatusAndEndedAtGreaterThanEqual(SessionStatus status, Instant from);
 
-    long countByFlaggedTrueAndStartedAtGreaterThanEqual(Instant from);
+    @Query("select count(s) from TrainingSession s where s.startedAt >= :from and "
+            + "((s.flagged = true and s.reviewStatus = com.airexon.trainertrack.session.ReviewStatus.PENDING) "
+            + "or s.reviewStatus = com.airexon.trainertrack.session.ReviewStatus.FLAGGED)")
+    long countFlaggedSince(Instant from);
 
     @Query("select coalesce(sum(s.durationSeconds), 0) from TrainingSession s "
             + "where s.trainer.id = :trainerId and s.status = com.airexon.trainertrack.session.SessionStatus.COMPLETED "

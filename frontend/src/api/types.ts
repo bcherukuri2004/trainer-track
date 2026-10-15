@@ -18,19 +18,16 @@ export interface Branch {
   id: number; code: string; name: string; address: string | null; latitude: number; longitude: number;
   radiusMeters: number; active: boolean; qrPayload: string; qrGeneratedAt: string; createdAt: string;
 }
-export interface TrainerBranch {
-  id: number; code: string; name: string; address: string | null; latitude: number; longitude: number; radiusMeters: number;
-}
-
 export type SessionStatus = 'ACTIVE' | 'COMPLETED';
 export type EndReason = 'TRAINER_ENDED' | 'ADMIN_CLOSED' | 'AUTO_CLOSED';
+export type ReviewStatus = 'PENDING' | 'REVIEWED' | 'FLAGGED';
 export interface Session {
   id: number; trainerId: number; trainerName: string; branchId: number; branchCode: string; branchName: string;
   status: SessionStatus; topic: string | null; startedAt: string; endedAt: string | null; durationSeconds: number | null;
   startLatitude: number; startLongitude: number; startAccuracyM: number | null; startDistanceM: number;
   endLatitude: number | null; endLongitude: number | null; endAccuracyM: number | null; endDistanceM: number | null;
   endWithinRadius: boolean | null; endReason: EndReason | null; flagged: boolean; flagReason: string | null;
-  locationErased: boolean;
+  locationErased: boolean; reviewStatus: ReviewStatus; reviewNote: string | null;
 }
 
 export type VerificationFailure =
@@ -42,7 +39,6 @@ export interface GpsResult {
   success: boolean; distanceMeters: number; radiusMeters: number; accuracyMeters: number | null;
   failureReason: VerificationFailure | null; message: string;
 }
-export interface QrResult { success: boolean; failureReason: VerificationFailure | null; message: string }
 export interface EndSessionResponse { session: Session; finalCheck: GpsResult }
 
 export interface VerificationAttempt {

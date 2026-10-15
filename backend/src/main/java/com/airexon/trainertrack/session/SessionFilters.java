@@ -27,7 +27,11 @@ public final class SessionFilters {
                 p.add(cb.equal(root.get("status"), status));
             }
             if (flagged != null) {
-                p.add(cb.equal(root.get("flagged"), flagged));
+                Predicate pendingFlagPredicate = cb.and(cb.isTrue(root.get("flagged")),
+                        cb.equal(root.get("reviewStatus"), ReviewStatus.PENDING));
+                Predicate flaggedPredicate = cb.or(pendingFlagPredicate,
+                        cb.equal(root.get("reviewStatus"), ReviewStatus.FLAGGED));
+                p.add(flagged ? flaggedPredicate : cb.not(flaggedPredicate));
             }
             if (from != null) {
                 p.add(cb.greaterThanOrEqualTo(root.get("startedAt"), from));

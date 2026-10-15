@@ -66,7 +66,7 @@ public class AdminDashboardController {
         long completedSeconds = sessions.sumCompletedSecondsEndedSince(startOfDay);
         Today today = new Today(startedToday,
                 sessions.countByStatusAndEndedAtGreaterThanEqual(SessionStatus.COMPLETED, startOfDay),
-                sessions.countByFlaggedTrueAndStartedAtGreaterThanEqual(startOfDay), completedSeconds,
+                sessions.countFlaggedSince(startOfDay), completedSeconds,
                 verifications.countBySuccessTrueAndCreatedAtGreaterThanEqual(startOfDay),
                 verifications.countBySuccessFalseAndCreatedAtGreaterThanEqual(startOfDay));
         return new AdminDashboardResponse(
