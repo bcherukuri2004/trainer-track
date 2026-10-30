@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { authApi } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
+import { FaceSetup } from './FaceSetup';
 import { ErrorBox, Field, Spinner } from '../components/ui';
 
 export function AccountPage() {
@@ -32,6 +33,7 @@ export function AccountPage() {
   return (
     <div className="stack" style={{ maxWidth: 480 }}>
       <h1>Account</h1>
+      {user?.role === 'TRAINER' && <FaceSetup />}
       <div className="panel stack-sm">
         <div><span className="muted small">Name</span><div>{user?.fullName}</div></div>
         <div><span className="muted small">Email</span><div>{user?.email}</div></div>

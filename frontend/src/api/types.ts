@@ -88,3 +88,6 @@ export interface Assignment {
   branchAddress: string | null; branchLatitude: number; branchLongitude: number; date: string;
   startTime: string | null; topic: string | null; notes: string | null; status: AssignmentStatus; sessionId: number | null;
 }
+
+export interface FaceStatus { enrolled: boolean; enrolledAt: string | null }
+export interface FaceClockResult { action: 'IN' | 'OUT'; session: Session }

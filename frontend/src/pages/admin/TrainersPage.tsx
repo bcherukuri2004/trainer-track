@@ -66,6 +66,23 @@ function ResetPassword({ trainer, onDone }: { trainer: Trainer; onDone: () => vo
   );
 }
 
+function FaceRow({ id }: { id: number }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['admin', 'trainer-face', id], queryFn: () => adminApi.trainerFace(id) });
+  const reset = useMutation({
+    mutationFn: () => adminApi.resetTrainerFace(id),
+    onSuccess: () => { toast('Face reset; the trainer can set it up again'); void qc.invalidateQueries({ queryKey: ['admin', 'trainer-face', id] }); },
+  });
+  if (!q.data) return <>—</>;
+  if (!q.data.enrolled) return <>Not set up</>;
+  return (
+    <span className="row">
+      Set up {formatDateTime(q.data.enrolledAt)}
+      <button className="btn btn-ghost btn-sm" type="button" disabled={reset.isPending} onClick={() => reset.mutate()}>Reset face</button>
+    </span>
+  );
+}
+
 function TrainerDetail({ id }: { id: number }) {
   const q = useQuery({ queryKey: ['admin', 'trainer', id], queryFn: () => adminApi.trainer(id) });
   if (q.isPending) return <PageLoading />;
@@ -81,6 +98,7 @@ function TrainerDetail({ id }: { id: number }) {
       <dt>Last session</dt><dd>{formatDateTime(d.lastSessionAt)}</dd>
       <dt>In session now</dt><dd>{d.activeSessionId ? 'Yes' : 'No'}</dd>
       <dt>Failed checks</dt><dd>{d.failedVerifications}</dd>
+      <dt>Face clock-in</dt><dd><FaceRow id={id} /></dd>
       <dt>Last sign-in</dt><dd>{formatDateTime(d.trainer.lastLoginAt)}</dd>
       <dt>Added</dt><dd>{formatDate(d.trainer.createdAt)}</dd>
     </dl>

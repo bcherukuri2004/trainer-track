@@ -1,6 +1,6 @@
 import { api } from './client';
 import type {
-  AdminDashboard, Assignment, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, LoginResponse, Me, Page,
+  AdminDashboard, Assignment, FaceClockResult, FaceStatus, AuditEntry, AuthEvent, ImportResult, Branch, EndSessionResponse, LoginResponse, Me, Page,
   ReportSlug, ReportTable, ReviewStatus, Session, Trainer, TrainerDashboard, TrainerDetail, VerificationAttempt,
 } from './types';
 
@@ -16,6 +16,11 @@ export const authApi = {
 };
 
 export const trainerApi = {
+  faceStatus: () => api<FaceStatus>('GET', '/trainer/face'),
+  enrollFace: (descriptor: number[]) => api<FaceStatus>('POST', '/trainer/face', { descriptor, consent: true }),
+  removeFace: () => api<void>('DELETE', '/trainer/face'),
+  faceClock: (descriptor: number[], c: Coords | null) =>
+    api<FaceClockResult>('POST', '/trainer/face/clock', { descriptor, ...(c ?? {}) }),
   assignments: () => api<Assignment[]>('GET', '/trainer/assignments'),
   dashboard: () => api<TrainerDashboard>('GET', '/trainer/dashboard'),
   start: (c: Coords) => api<Session>('POST', '/trainer/sessions/start', c),
@@ -34,6 +39,8 @@ export interface AssignmentInput {
 }
 
 export const adminApi = {
+  trainerFace: (id: number) => api<FaceStatus>('GET', `/admin/trainers/${id}/face`),
+  resetTrainerFace: (id: number) => api<void>('DELETE', `/admin/trainers/${id}/face`),
   assignments: (f: Filters) => api<Page<Assignment>>('GET', '/admin/assignments', undefined, f),
   createAssignment: (a: AssignmentInput) => api<Assignment>('POST', '/admin/assignments', a),
   updateAssignment: (id: number, a: AssignmentInput) => api<Assignment>('PUT', `/admin/assignments/${id}`, a),

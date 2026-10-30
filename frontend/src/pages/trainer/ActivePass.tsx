@@ -9,7 +9,7 @@ import { failureText, formatDuration, formatMeters, formatTime } from '../../lib
 import { getPosition, LocationError } from '../../lib/geo';
 
 /** The active clock record and its clock-out action. */
-export function ActivePass({ session }: { session: Session }) {
+export function ActivePass({ session, hideClockOut = false }: { session: Session; hideClockOut?: boolean }) {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [locNote, setLocNote] = useState<string | null>(null);
@@ -75,7 +75,9 @@ export function ActivePass({ session }: { session: Session }) {
         <li className="stamp">Location recorded<span>{formatMeters(session.startDistanceM)} from nearest location</span></li>
         {session.flagged && <li className="stamp">Needs review<span>{session.flagReason ?? 'Location requires administrator review'}</span></li>}
       </ul>
-      <button className="btn btn-big btn-block" type="button" onClick={() => setConfirming(true)}>Clock out</button>
+      {!hideClockOut && (
+        <button className="btn btn-big btn-block" type="button" onClick={() => setConfirming(true)}>Clock out</button>
+      )}
 
       {confirming && (
         <Modal title="Clock out?" onClose={() => !end.isPending && setConfirming(false)}>

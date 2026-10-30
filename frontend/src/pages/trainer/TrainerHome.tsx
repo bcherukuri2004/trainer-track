@@ -5,16 +5,20 @@ import { formatDuration, formatHours, formatTime, formatDate } from '../../lib/f
 import { ActivePass } from './ActivePass';
 import { StartFlow } from './StartFlow';
 import { PlanCard } from './PlanCard';
+import { FaceClock } from './FaceClock';
 import { SessionStatusPill } from '../../components/ui';
 
 export function TrainerHome() {
   const q = useQuery({ queryKey: ['trainer', 'dashboard'], queryFn: trainerApi.dashboard, refetchOnWindowFocus: true });
+  const face = useQuery({ queryKey: ['trainer', 'face'], queryFn: trainerApi.faceStatus });
+  const faceOn = face.data?.enrolled === true;
   if (q.isPending) return <PageLoading />;
   if (q.isError) return <ErrorBox error={q.error} />;
   const d = q.data;
   return (
     <div className="stack">
-      {d.activeSession ? <ActivePass session={d.activeSession} /> : <StartFlow />}
+      {d.activeSession ? <ActivePass session={d.activeSession} hideClockOut={faceOn} /> : !faceOn && <StartFlow />}
+      {faceOn && <FaceClock active={d.activeSession} />}
 
       <PlanCard />
 

@@ -96,6 +96,12 @@ public class TrainingSession {
     @Column(name = "flag_reason", length = 255)
     private String flagReason;
 
+    @Column(name = "start_face_distance")
+    private Double startFaceDistance;
+
+    @Column(name = "end_face_distance")
+    private Double endFaceDistance;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "review_status", nullable = false, length = 20)
     private ReviewStatus reviewStatus = ReviewStatus.PENDING;
@@ -132,6 +138,17 @@ public class TrainingSession {
         this.endDistanceM = distance;
         this.endWithinRadius = withinRadius;
     }
+
+    public void recordFace(boolean atStart, double distance) {
+        if (atStart) {
+            startFaceDistance = distance;
+        } else {
+            endFaceDistance = distance;
+        }
+    }
+
+    public Double getStartFaceDistance() { return startFaceDistance; }
+    public Double getEndFaceDistance() { return endFaceDistance; }
 
     public void flag(String reason) {
         this.flagged = true;
