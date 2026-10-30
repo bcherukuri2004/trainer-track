@@ -10,3 +10,5 @@ app:
   bootstrap-admin:
     email: admin@test.local
     password: Admin@12345
+  face:
+    required: false   # most API tests clock in without a face; FaceRequiredApiTest turns it on

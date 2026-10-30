@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,20 +36,22 @@ public class FaceService {
     private final VerificationAttemptRepository attempts;
     private final AuditService audit;
     private final Clock clock;
+    private final boolean required;
 
     public FaceService(FaceTemplateRepository templates, UserRepository users, VerificationAttemptRepository attempts,
-            AuditService audit, Clock clock) {
+            AuditService audit, Clock clock, @Value("${app.face.required:true}") boolean required) {
         this.templates = templates;
         this.users = users;
         this.attempts = attempts;
         this.audit = audit;
         this.clock = clock;
+        this.required = required;
     }
 
     @Transactional(readOnly = true)
     public FaceStatus status(Long userId) {
-        return templates.findById(userId).map(t -> new FaceStatus(true, t.getEnrolledAt()))
-                .orElse(new FaceStatus(false, null));
+        return templates.findById(userId).map(t -> new FaceStatus(true, t.getEnrolledAt(), required))
+                .orElse(new FaceStatus(false, null, required));
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +69,7 @@ public class FaceService {
         templates.flush();
         FaceTemplate t = templates.save(new FaceTemplate(userId, encoded, clock.instant()));
         audit.record(AuditAction.FACE_ENROLLED, "TRAINER", userId, u.getFullName(), "Face clock-in set up (consent given)");
-        return new FaceStatus(true, t.getEnrolledAt());
+        return new FaceStatus(true, t.getEnrolledAt(), required);
     }
 
     /** The trainer withdraws consent, or an admin resets it: the face data is deleted. */

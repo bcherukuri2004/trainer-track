@@ -43,10 +43,11 @@ Your **History** tab lists all your past clock records.
 
 ---
 
-### Face clock-in (optional)
-On **Account**, tick the consent box and tap **Set up face clock-in**, then look at the camera and tap
+### Face clock-in (required)
+You clock in by showing your face, so set it up once before your first clock-in (the Today screen
+sends you there with **Set up face clock-in**). On **Account**, tick the consent box and tap **Set up face clock-in**, then look at the camera and tap
 **Save my face**. From then on, the Today screen shows **Clock in with face** / **Clock out with face**. Your
-photo stays on your phone; only a face fingerprint is saved, and **Delete my face data** removes it.
+photo stays on your phone; only a face fingerprint is saved, and **Delete my face data** removes it (you then need to set it up again before clocking in).
 
 ### Your plan
 If your administrator has scheduled you, the Today screen shows **Your plan**: which branch to go to, the

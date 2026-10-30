@@ -9,6 +9,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,9 +54,12 @@ public class SessionService {
     private final Clock clock;
     private final ZoneId zone;
 
+    private final boolean faceRequired;
+
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
             VerificationService verification, Clock clock, AppProperties props, AuditService audit, AssignmentService assignments,
-            FaceTemplateRepository faces) {
+            FaceTemplateRepository faces, @Value("${app.face.required:true}") boolean faceRequired) {
+        this.faceRequired = faceRequired;
         this.faces = faces;
         this.assignments = assignments;
         this.audit = audit;
@@ -85,6 +89,9 @@ public class SessionService {
         }
         if (sessions.findFirstByTrainerIdAndStatus(trainerId, SessionStatus.ACTIVE).isPresent()) {
             throw ApiException.conflict("SESSION_ALREADY_ACTIVE", "You already have an active session. End it first");
+        }
+        if (faceRequired && faceDistance == null) {
+            throw ApiException.conflict("FACE_REQUIRED", "Scan your face to clock in. Set it up under Account first");
         }
         List<Branch> candidates = branches.findByActiveTrueOrderByNameAsc();
         if (candidates.isEmpty()) {
