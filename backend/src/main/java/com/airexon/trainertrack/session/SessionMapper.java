@@ -13,6 +13,6 @@ public final class SessionMapper {
                 s.getStartedAt(), s.getEndedAt(), s.getDurationSeconds(), s.getStartLatitude(), s.getStartLongitude(),
                 s.getStartAccuracyM(), s.getStartDistanceM(), s.getEndLatitude(), s.getEndLongitude(),
                 s.getEndAccuracyM(), s.getEndDistanceM(), s.getEndWithinRadius(), s.getEndReason(), s.isFlagged(),
-                s.getFlagReason(), s.isLocationErased(), s.getReviewStatus(), s.getReviewNote());
+                s.getFlagReason(), s.isLocationErased(), s.getReviewStatus(), s.getReviewNote(), s.getStartFaceDistance(), s.getEndFaceDistance());
     }
 }

@@ -40,7 +40,8 @@ public final class SessionDtos {
             Long durationSeconds, double startLatitude, double startLongitude, Double startAccuracyM,
             double startDistanceM, Double endLatitude, Double endLongitude, Double endAccuracyM, Double endDistanceM,
             Boolean endWithinRadius, EndReason endReason, boolean flagged, String flagReason, boolean locationErased,
-            ReviewStatus reviewStatus, String reviewNote) {
+            ReviewStatus reviewStatus, String reviewNote,
+            Double startFaceDistance, Double endFaceDistance) {
     }
 
     public record EndSessionResponse(SessionResponse session, GpsResult finalCheck) {

@@ -64,6 +64,13 @@ distances and results (off by default: a decision for the client's privacy polic
 **Phone-friendly.** Installable to the home screen, offline banner, automatic retry of start/end on
 dropped connections, and a clear message (returning to the same page) when a sign-in expires.
 
+**Face clock-in (optional, per trainer).** A trainer who consents saves a face fingerprint on their phone
+(Account page); after that, one button clocks them in when out and out when in, after matching their face.
+The photo never leaves the phone: the browser turns it into 128 numbers, and the server compares those with
+the stored set (match when the distance is under 0.5). A wrong face is refused and logged; repeats within 2
+minutes are ignored; an enrolled trainer using the plain button is flagged. Admins can reset a trainer's face,
+and trainers can delete theirs. Limits: a printed photo can fool basic matching (a blink check is phase 2).
+
 **Schedule.** Admins plan where each trainer should be: trainer + branch + date, with an optional time,
 topic and note. Trainers see today's plan (with a Directions link) and the next two weeks on their phone.
 Clocking in at the scheduled branch marks the assignment *Done*; clocking in somewhere else is allowed but

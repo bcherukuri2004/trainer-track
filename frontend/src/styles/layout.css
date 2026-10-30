@@ -167,3 +167,8 @@ tr.row-bad td { background: var(--bad-soft); }
 .plan-later li { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .plan-later li:last-child { border-bottom: 0; }
 .plan-day { min-width: 92px; color: var(--text-muted); font-weight: 600; }
+
+/* Face camera */
+.face-frame { border-radius: var(--r-lg); overflow: hidden; background: #000; aspect-ratio: 3 / 4; max-height: 55vh; max-width: 420px; }
+.face-frame video { width: 100%; height: 100%; object-fit: cover; display: block; transform: scaleX(-1); }
+.face-clock { display: flex; flex-direction: column; gap: 10px; }

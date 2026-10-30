@@ -7,7 +7,9 @@ public enum VerificationFailure {
     QR_MALFORMED("This is not a TrainerTrack branch QR code"),
     QR_WRONG_BRANCH("This QR code belongs to a different branch"),
     QR_INVALID("This QR code is no longer valid. Ask an administrator for the current code"),
-    BRANCH_INACTIVE("This branch is not active");
+    BRANCH_INACTIVE("This branch is not active"),
+    FACE_MISMATCH("Face not recognised. Face the camera in good light and try again"),
+    FACE_NOT_ENROLLED("Set up face clock-in on the Account page first");
 
     private final String message;
 

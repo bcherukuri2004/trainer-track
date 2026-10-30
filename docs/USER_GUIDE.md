@@ -43,6 +43,11 @@ Your **History** tab lists all your past clock records.
 
 ---
 
+### Face clock-in (optional)
+On **Account**, tick the consent box and tap **Set up face clock-in**, then look at the camera and tap
+**Save my face**. From then on, the Today screen shows **Clock in with face** / **Clock out with face**. Your
+photo stays on your phone; only a face fingerprint is saved, and **Delete my face data** removes it.
+
 ### Your plan
 If your administrator has scheduled you, the Today screen shows **Your plan**: which branch to go to, the
 time and topic, any note (for example a room number), and a **Directions** link. Below it are your next two

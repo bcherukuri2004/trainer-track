@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.airexon.trainertrack.assignment.AssignmentService;
+import com.airexon.trainertrack.face.FaceTemplateRepository;
 import com.airexon.trainertrack.audit.AuditAction;
 import com.airexon.trainertrack.audit.AuditService;
 import com.airexon.trainertrack.branch.Branch;
@@ -48,11 +49,14 @@ public class SessionService {
     private final VerificationService verification;
     private final AuditService audit;
     private final AssignmentService assignments;
+    private final FaceTemplateRepository faces;
     private final Clock clock;
     private final ZoneId zone;
 
     public SessionService(TrainingSessionRepository sessions, UserRepository users, BranchRepository branches,
-            VerificationService verification, Clock clock, AppProperties props, AuditService audit, AssignmentService assignments) {
+            VerificationService verification, Clock clock, AppProperties props, AuditService audit, AssignmentService assignments,
+            FaceTemplateRepository faces) {
+        this.faces = faces;
         this.assignments = assignments;
         this.audit = audit;
         this.sessions = sessions;
@@ -69,6 +73,12 @@ public class SessionService {
      */
     @Transactional(noRollbackFor = ApiException.class)
     public SessionResponse start(Long trainerId, StartSessionRequest req) {
+        return start(trainerId, req, null);
+    }
+
+    /** faceDistance: the face match at clock-in, or null when clocking in without the face check. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public SessionResponse start(Long trainerId, StartSessionRequest req, Double faceDistance) {
         User trainer = users.findByIdForUpdate(trainerId).orElseThrow(() -> ApiException.notFound("Trainer"));
         if (!trainer.isActive()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "Your account is deactivated");
@@ -102,6 +112,7 @@ public class SessionService {
         if (!gps.success()) {
             s.flag("Clock-in location needs review: " + gps.failureReason());
         }
+        markFace(s, trainerId, true, faceDistance);
         List<String> scheduledElsewhere = assignments.fulfil(trainer, branch, s);
         if (!scheduledElsewhere.isEmpty()) {
             s.flag("Not the scheduled branch (scheduled today: " + String.join(", ", scheduledElsewhere) + ")");
@@ -112,6 +123,11 @@ public class SessionService {
     /** Ends the trainer's own session with a final GPS check. A failed or missing check flags the session. */
     @Transactional
     public EndSessionResponse end(Long trainerId, Long sessionId, EndSessionRequest req) {
+        return end(trainerId, sessionId, req, null);
+    }
+
+    @Transactional
+    public EndSessionResponse end(Long trainerId, Long sessionId, EndSessionRequest req, Double faceDistance) {
         User trainer = users.findByIdForUpdate(trainerId).orElseThrow(() -> ApiException.notFound("Trainer"));
         TrainingSession s = sessions.findWithDetailsByIdForUpdate(sessionId)
                 .filter(x -> x.getTrainer().getId().equals(trainerId))
@@ -141,6 +157,7 @@ public class SessionService {
         if (!check.success()) {
             s.flag("Final GPS check failed: " + check.failureReason());
         }
+        markFace(s, trainerId, false, faceDistance);
         return new EndSessionResponse(SessionMapper.toResponse(s), check);
     }
 
@@ -232,4 +249,13 @@ public class SessionService {
                         .map(SessionMapper::toResponse).toList());
     }
 
+
+    /** Records the face match, or flags a trainer who set up face clock-in but skipped it. */
+    private void markFace(TrainingSession s, Long trainerId, boolean atStart, Double faceDistance) {
+        if (faceDistance != null) {
+            s.recordFace(atStart, faceDistance);
+        } else if (faces.existsById(trainerId)) {
+            s.flag(atStart ? "Clocked in without the face check" : "Clocked out without the face check");
+        }
+    }
 }
