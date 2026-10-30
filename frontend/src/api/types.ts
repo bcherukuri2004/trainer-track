@@ -89,5 +89,5 @@ export interface Assignment {
   startTime: string | null; topic: string | null; notes: string | null; status: AssignmentStatus; sessionId: number | null;
 }
 
-export interface FaceStatus { enrolled: boolean; enrolledAt: string | null }
+export interface FaceStatus { enrolled: boolean; enrolledAt: string | null; required: boolean }
 export interface FaceClockResult { action: 'IN' | 'OUT'; session: Session }

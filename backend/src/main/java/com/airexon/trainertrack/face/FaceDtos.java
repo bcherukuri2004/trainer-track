@@ -34,7 +34,7 @@ public final class FaceDtos {
             @PositiveOrZero Double accuracy) {
     }
 
-    public record FaceStatus(boolean enrolled, Instant enrolledAt) {
+    public record FaceStatus(boolean enrolled, Instant enrolledAt, boolean required) {
     }
 
     public enum Action { IN, OUT }
