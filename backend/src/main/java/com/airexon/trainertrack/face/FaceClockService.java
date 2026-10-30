@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +26,7 @@ import com.airexon.trainertrack.user.UserRepository;
 @Service
 public class FaceClockService {
 
-    static final Duration COOLDOWN = Duration.ofMinutes(2);
-
+    private final Duration cooldown;
     private final FaceService faces;
     private final SessionService sessionService;
     private final TrainingSessionRepository sessions;
@@ -34,12 +34,13 @@ public class FaceClockService {
     private final Clock clock;
 
     public FaceClockService(FaceService faces, SessionService sessionService, TrainingSessionRepository sessions,
-            UserRepository users, Clock clock) {
+            UserRepository users, Clock clock, @Value("${app.face.cooldown:PT2M}") Duration cooldown) {
         this.faces = faces;
         this.sessionService = sessionService;
         this.sessions = sessions;
         this.users = users;
         this.clock = clock;
+        this.cooldown = cooldown;
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -48,7 +49,7 @@ public class FaceClockService {
         User trainer = users.findByIdForUpdate(trainerId).orElseThrow(() -> ApiException.notFound("Trainer"));
         TrainingSession active = sessions.findFirstByTrainerIdAndStatus(trainerId, SessionStatus.ACTIVE).orElse(null);
         Instant last = active != null ? active.getStartedAt() : lastEnd(trainerId);
-        if (last != null && last.isAfter(clock.instant().minus(COOLDOWN))) {
+        if (!cooldown.isZero() && last != null && last.isAfter(clock.instant().minus(cooldown))) {
             throw new ApiException(HttpStatus.CONFLICT, "FACE_COOLDOWN", active != null
                     ? "You just clocked in. Wait a couple of minutes before clocking out"
                     : "You just clocked out. Wait a couple of minutes before clocking in again");

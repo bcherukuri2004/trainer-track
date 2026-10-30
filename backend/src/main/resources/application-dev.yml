@@ -15,3 +15,5 @@ app:
     password: Admin@12345
     name: Dev Admin
   demo-data: true
+  face:
+    cooldown: 0s   # no wait between face clock-in and clock-out, for testing
